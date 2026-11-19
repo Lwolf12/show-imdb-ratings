@@ -141,9 +141,10 @@ function omdbOnlyStatus(l, keyed) {
 }
 
 // The next automatic refresh (refresh.js refreshPlan): which kind, what
-// it downloads and when, and how new titles arrive (OMDb is named only
-// to those who use it: nothing outside the OMDb fold points people at a
-// key). The paragraph holds two lines (options.html), and the ratings
+// it downloads and when, and how new titles arrive (nothing here says
+// OMDb has them sooner: it may or may not, and nothing outside the OMDb
+// fold points people at a key). The paragraph holds two lines
+// (options.html), and the ratings
 // text leaves the sizes and intervals to the box's own label above it so
 // that it fits them whatever the weekday.
 function nextRefresh(u) {
@@ -154,8 +155,7 @@ function nextRefresh(u) {
   }
   if (!n.kind) return '';
   if (n.kind === 'ratings') {
-    return 'Next: ratings only, ' + due(n.due) + '. New titles arrive with the full rebuild' +
-      (n.keyed ? '; OMDb covers them meanwhile.' : '.');
+    return 'Next: ratings only, ' + due(n.due) + '. New titles arrive with the full rebuild.';
   }
   // The language ticks changed: keyed again from the kept list (local,
   // seconds), or waiting for the Download button when there is none.

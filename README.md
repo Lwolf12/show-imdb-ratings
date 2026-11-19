@@ -40,8 +40,8 @@ is a small adapter file, so more services can be added.
    toolbar, where it shows a yellow **!** until the database is built), and
    the sites themselves show a small "Click to set up ratings" notice in
    the bottom-right corner. Either one opens the settings.
-3. Optional: a free OMDb API key fills in titles the database doesn't
-   have, such as brand-new releases. Get one at
+3. Optional: with a free OMDb API key, titles the database doesn't have
+   are looked up at OMDb, which may or may not have them. Get one at
    <https://www.omdbapi.com/apikey.aspx> (1,000 lookups a day), activate it
    from the email they send, paste it into the settings panel (click the
    extension's toolbar icon and open **OMDb**) and click **Test**, which saves the key and
@@ -147,7 +147,6 @@ build. The full rebuild (all three files, about 280 MB) runs monthly, and
 sooner once that count of waiting titles is large. Both intervals can be
 changed under Advanced on the panel: the ratings weekly, every two weeks
 or monthly; the full rebuild monthly, every two or every three months,
-which costs little with a working OMDb key covering new titles meanwhile,
 or only when you click Update now, for a capped connection that can take
 the 9 MB but not the 280. The panel shows the
 title count, the dates of the last full build and ratings update, the next
@@ -176,8 +175,8 @@ No ratings data ships with the extension and none is in this repository: the
 data is IMDb's, and their licence covers your own copy, not redistribution.
 
 Lookups go: stored answers, then the local database, then OMDb for titles
-the database doesn't have (brand-new releases, titles under 25 votes), if a
-key is set. The **Use OMDb** box on the settings panel switches all OMDb
+the database doesn't have (titles rated since the last full rebuild, titles
+under 25 votes), if a key is set; OMDb may not have them either. The **Use OMDb** box on the settings panel switches all OMDb
 traffic off, the extra scores included; under OMDb only it stays on.
 An OMDb answer that names an IMDb ID is kept for good: from then on the
 title's rating comes from the local database by that ID (the weekly ratings
