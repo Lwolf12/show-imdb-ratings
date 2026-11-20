@@ -470,6 +470,9 @@ const RatingsDB = (() => {
   // episode store is empty until writeEpisodes fills it. A cancel during
   // the batches (onProgress throwing, builder.js) changes nothing live;
   // clearSpare drops what the batches wrote. onProgress(done, total).
+  // The old pair is left full: emptying it takes many seconds (below),
+  // which the save used to spend at 100%; the builder empties it beside
+  // the episode download instead (clearSpare, gently).
   // The new pair's akas store starts empty (the builder keys the chosen
   // languages again from the extract right after); the extract itself,
   // in files, is not part of the pair and stays, as do its meta fields.
@@ -531,28 +534,43 @@ const RatingsDB = (() => {
     }, 'info');
     await complete(tx);
     if (onProgress) onProgress(total, total);
-
-    if (old && old.store !== target) {
-      tx = db.transaction([old.store, episodeStore(old.store), akasStore(old.store)], 'readwrite');
-      tx.objectStore(old.store).clear();
-      tx.objectStore(episodeStore(old.store)).clear();
-      tx.objectStore(akasStore(old.store)).clear();
-      await complete(tx);
-    }
   }
 
-  // The pair that is not live, emptied: what a cancelled writeTitles left
-  // in it (the next build would clear it anyway, but that may be a month
-  // off and this is up to a few hundred MB).
-  async function clearSpare() {
+  // The pair that is not live, emptied: the old database once a rebuild
+  // has switched to the new one, or what a cancelled writeTitles left in
+  // the spare pair (the next build would clear it anyway, but that may be
+  // a month off and this is up to a few hundred MB).
+  // One clear() of a few hundred thousand records holds up every other
+  // read and write of this database until it is through, lookups
+  // included (Chromium, 392,000 title records: 8 s, a read meanwhile
+  // waiting all of it). gently: a key range a transaction instead, which
+  // takes about twice as long (16 s) and lets the others in between
+  // (half a second at worst). The builder asks for that after the
+  // switch, beside the episode download, where nobody waits for it and
+  // open pages are looking titles up; a cancel, which the user is
+  // waiting on, takes the quick way.
+  const PIECE = 5000;
+  async function clearSpare({ gently = false } = {}) {
     const db = await open();
     const m = await getMeta();
     const spare = m && m.store === 'titles_a' ? 'titles_b' : 'titles_a';
-    const tx = db.transaction([spare, episodeStore(spare), akasStore(spare)], 'readwrite');
-    tx.objectStore(spare).clear();
-    tx.objectStore(episodeStore(spare)).clear();
-    tx.objectStore(akasStore(spare)).clear();
-    await complete(tx);
+    const names = [spare, episodeStore(spare), akasStore(spare)];
+    if (!gently) {
+      const tx = db.transaction(names, 'readwrite');
+      for (const name of names) tx.objectStore(name).clear();
+      await complete(tx);
+      return;
+    }
+    for (const name of names) {
+      for (;;) {
+        const tx = db.transaction(name, 'readwrite');
+        const store = tx.objectStore(name);
+        const keys = await result(store.getAllKeys(null, PIECE));
+        if (keys.length) store.delete(IDBKeyRange.bound(keys[0], keys[keys.length - 1]));
+        await complete(tx);
+        if (keys.length < PIECE) break;
+      }
+    }
   }
 
   // Every entry of the live title store by imdbID, for an akas pass on its

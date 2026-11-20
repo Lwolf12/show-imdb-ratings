@@ -59,7 +59,8 @@ const RatingsBuilder = (() => {
   // - after the switch to the new titles, which db.js writeTitles makes
   //   atomic and takes seconds: the titles are live with the episodes
   //   pending, however far their save got (saved: 'titles'), the state
-  //   the status line already knows;
+  //   the status line already knows; the old copy is emptied before the
+  //   run ends, cancelled or not (build);
   // - in the ratings pass: the rows updated so far keep their new rating
   //   and the pass runs again on schedule (saved: 'ratings');
   // - after the episodes are saved the build is complete, so a late
@@ -69,11 +70,13 @@ const RatingsBuilder = (() => {
   let cancelled = false;
   let aborter = null;
   let saved = null; // what a cancelled run has already made live
+  let emptying = null; // the old copy being emptied (build), a promise
 
   function begin() {
     cancelled = false;
     aborter = null;
     saved = null;
+    emptying = null;
   }
 
   function cancel() {
@@ -302,8 +305,32 @@ const RatingsBuilder = (() => {
   // onUsable(info) fires once the titles are live, before the episodes stream.
   // akasDays: the interval in force (refresh.js refreshIntervals), how old
   // the kept list may get before this build reads a fresh one.
-  async function build({ minVotes = 25, langs = [], akasDays, onProgress, onUsable } = {}) {
+  async function build(options) {
     begin();
+    try {
+      return await fullBuild(options);
+    } finally {
+      // The old copy, when the run switched to the new titles and ended
+      // before the episode download (a cancel while the languages were
+      // keyed): it goes all the same. And the run is over only when the
+      // old copy is gone, so the worker is not shut down under it.
+      emptyOld();
+      await emptying;
+    }
+  }
+
+  // The old copy of the database, emptied once the new titles are live.
+  // It takes many seconds (db.js clearSpare), which the title save used
+  // to spend at 100% looking stalled; now it runs beside the episode
+  // download, which is the network's and leaves the database alone, in
+  // pieces, so that lookups from open pages get in between. Nothing
+  // depends on it: a failure leaves the old copy for the next build,
+  // which clears the pair it writes into first.
+  function emptyOld() {
+    if (saved === 'titles' && !emptying) emptying = RatingsDB.clearSpare({ gently: true }).catch(() => {});
+  }
+
+  async function fullBuild({ minVotes = 25, langs = [], akasDays, onProgress, onUsable } = {}) {
     const progress = (phase, pct, detail) => onProgress && onProgress({ phase, pct, detail });
     const meta = await RatingsDB.getMeta();
     const fetchAkas = langs.length > 0 && (!meta || RatingsDB.akasStale(meta, akasDays) || !RatingsDB.akasCovers(meta, langs));
@@ -381,6 +408,7 @@ const RatingsBuilder = (() => {
     let akas = null;
     if (langs.length && (await RatingsDB.getFile())) akas = await applyLanguages(langs, byId, progress, false);
     if (onUsable) onUsable({ ...info, episodes: 0 });
+    emptyOld();
 
     // 4. Episodes of those series: series id -> { season: [[ep, rating, votes, id]] }.
     //    Columns: tconst, parentTconst, seasonNumber, episodeNumber.
