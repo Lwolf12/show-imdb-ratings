@@ -362,12 +362,28 @@ document.addEventListener(
   true
 );
 
+// Netflix id of the title a preview popup is about, from its "more info"
+// link (/title/<id>): the show's or film's id, and on an episode card's
+// preview the episode's own. The play link (/watch/<id>) is no guide: on
+// a show's preview it names the episode that would play.
+function previewId(el) {
+  return ((el.querySelector('a[href*="/title/"]')?.getAttribute('href') || '').match(/\/title\/(\d+)/) || [])[1] || null;
+}
+
 // The title a preview popup or detail modal is about. Episode previews and
 // the episode view name the episode, so those are resolved to their show.
 function modalTitle(el) {
   const img = el.querySelector('img.previewModal--boxart, img.playerModel--player__storyArt');
   const title = (img && img.alt.trim()) || null;
   if (isEpisodeView(el)) return showOfEpisode(jbvOf(location.search));
+  // An episode card's preview in Netflix's newer popup (2026-11): the box
+  // art names the episode ("Uno") and nothing else says it is one, the
+  // line under the buttons being "Show TV-MA 53m" with no S1:E1. Its
+  // /title/ link carries the episode's id, though: the id of the episode
+  // card hovered to open it, or one already resolved to its show.
+  const pid = previewId(el);
+  const hovered = nf.lastEpisodeCard;
+  if (pid && el.classList.contains('mini-modal') && (nf.episodes[pid] || (hovered && hovered.id === pid))) return showOfEpisode(pid);
   // An episode preview: box art "Days Gone Bye" and the line S1:E1 "Days
   // Gone Bye" (in Polish S1:O1 Days Gone Bye, without the quotes). A show's
   // preview with a watched episode also has an S1:E3 line, but there the
@@ -383,7 +399,7 @@ function modalTitle(el) {
     const card = nf.lastEpisodeCard;
     return card && card.label.toLowerCase() === title.toLowerCase() ? showOfEpisode(card.id) : null;
   }
-  const id = modalId() || jbvOf(el.querySelector('a[href*="jbv="]')?.getAttribute('href'));
+  const id = modalId() || jbvOf(el.querySelector('a[href*="jbv="]')?.getAttribute('href')) || pid;
   if (title && el.classList.contains('detail-modal')) rememberShow(id, title);
   return englishFirst(id, title);
 }
