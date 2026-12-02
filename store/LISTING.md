@@ -44,6 +44,16 @@ eight. 121 characters.
 >
 > The database can be kept current automatically, with a small weekly download and a larger monthly update. Automatic updates are optional and can be disabled. You can also refresh the database manually at any time by clicking Update now in settings.
 >
+> OPTIONAL: TITLES IN OTHER LANGUAGES
+>
+> If you browse streaming sites in other languages, the extension can match titles as they appear in those languages.
+>
+> In settings, enable Match titles in other languages, choose your languages (from Polish to Korean, Japanese and Chinese), and click Get titles.
+>
+> This requires a one-time download of approximately 520 MB, of which about 40 MB is retained. It's not needed for English-language pages.
+>
+> If you are using the language feature for non-English titles and see obvious missing IMDb ratings for a language you installed, send a screenshot of a page with the missing ratings to imdbext@grocers.com and we will probably fix it.
+>
 > OMDb OPTION
 >
 > A free API key from omdbapi.com provides up to 1,000 lookups per day. Enter the key in settings to use OMDb alongside the local database or instead of it.
@@ -61,14 +71,6 @@ eight. 121 characters.
 > Enable ratings only on the sites you want. The settings list every supported site, so you can turn each one on or off independently.
 >
 > You can also add another address that uses a supported site's layout, such as a streaming service's website in another country.
->
-> OPTIONAL: TITLES IN OTHER LANGUAGES
->
-> If you browse streaming sites in other languages, the extension can match titles as they appear in those languages.
->
-> In settings, enable Match titles in other languages, choose your languages (from Polish to Korean, Japanese and Chinese), and click Get titles.
->
-> This requires a one-time download of approximately 520 MB, of which about 40 MB is retained. It's not needed for English-language pages.
 >
 > PRIVACY
 >
