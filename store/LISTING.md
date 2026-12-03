@@ -56,7 +56,7 @@ eight. 121 characters.
 >
 > OMDb OPTION
 >
-> A free API key from omdbapi.com provides up to 1,000 lookups per day. Enter the key in settings to use OMDb alongside the local database or instead of it.
+> A free API key from omdbapi.com provides up to 1,000 lookups per day. Enter the key in settings to use OMDb alongside the local database or instead of it. Note that using this feature means that lookups will be sent to OMDb for the information, whereas without it, all lookups stay on your device.
 >
 > OMDb also lets you optionally display Rotten Tomatoes scores, Metacritic scores and awards alongside IMDb ratings.
 >
