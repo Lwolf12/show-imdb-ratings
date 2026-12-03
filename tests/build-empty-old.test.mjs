@@ -9,6 +9,15 @@ import { gzipSync } from 'node:zlib';
 import vm from 'node:vm';
 import { settle } from './harness.mjs';
 
+// Waits for the builder to get as far as done() says, however slow the
+// machine (a fixed wait was too short on GitHub's runner), then a moment
+// more for anything that would wrongly follow.
+async function reached(done) {
+  for (let i = 0; i < 500 && !done(); i++) await settle(20);
+  assert.ok(done(), 'the builder got that far');
+  await settle(100);
+}
+
 const FILES = {
   'title.ratings.tsv.gz': 'tconst\taverageRating\tnumVotes\ntt1\t8.0\t1000\ntt2\t9.0\t5000\ntt3\t8.5\t100\n',
   'title.basics.tsv.gz':
@@ -61,7 +70,7 @@ test('the old copy is emptied beside the episode download, and the build ends on
   const phases = [];
   let done = null;
   const run = builder.build({ onProgress: (p) => phases.push(p.phase), onUsable: () => events.push('usable') }).then((info) => { done = info; });
-  await settle(200);
+  await reached(() => events.includes('episodes 1'));
   // Everything else is through while the old copy is still going.
   assert.deepEqual(events, [
     'fetch title.ratings.tsv.gz', 'fetch title.basics.tsv.gz', 'titles', 'usable', 'empty gently', 'fetch title.episode.tsv.gz', 'episodes 1',
@@ -86,7 +95,7 @@ test('a cancel during the episode download waits for the old copy', async () => 
   const { builder, events, release } = load({ onFetch: (name) => { if (name === 'title.episode.tsv.gz') builder.cancel(); } });
   let ended = null;
   const run = builder.build({}).catch((e) => { ended = e; });
-  await settle(200);
+  await reached(() => events.includes('fetch title.episode.tsv.gz'));
   assert.equal(ended, null);
   assert.deepEqual(events.slice(2), ['titles', 'empty gently', 'fetch title.episode.tsv.gz']);
   release();
