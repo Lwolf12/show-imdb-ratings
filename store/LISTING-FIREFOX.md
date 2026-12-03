@@ -61,7 +61,7 @@ services, Letterboxd in a sentence of its own. 246 characters.
 >
 > The extension builds its own ratings database in your browser using IMDb's public data. The initial download is about 280 MB and takes a few minutes. After that, ratings are looked up directly on your device without sending title searches to an outside service.
 >
-> The database can be kept current automatically, with a small weekly download and a larger monthly update. Automatic updates are optional and can be disabled. You can also refresh the database manually at any time by clicking Update now in settings.
+> The database can be kept current automatically with a weekly update, which downloads the data again (about 280 MB). Automatic updates are optional and can be disabled. You can also refresh the database manually at any time by clicking Update now in settings.
 >
 > OPTIONAL: TITLES IN OTHER LANGUAGES
 >

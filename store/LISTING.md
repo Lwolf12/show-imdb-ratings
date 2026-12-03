@@ -42,7 +42,7 @@ eight. 121 characters.
 >
 > The extension builds its own ratings database in your browser using IMDb's public data. The initial download is about 280 MB and takes a few minutes. After that, ratings are looked up directly on your device without sending title searches to an outside service.
 >
-> The database can be kept current automatically, with a small weekly download and a larger monthly update. Automatic updates are optional and can be disabled. You can also refresh the database manually at any time by clicking Update now in settings.
+> The database can be kept current automatically with a weekly update, which downloads the data again (about 280 MB). Automatic updates are optional and can be disabled. You can also refresh the database manually at any time by clicking Update now in settings.
 >
 > OPTIONAL: TITLES IN OTHER LANGUAGES
 >
@@ -157,7 +157,7 @@ can go back in as the Support URL once github.com answers again.
 | --- | --- |
 | `storage` | Keeps the user's settings (automatic refresh on/off, OMDb on/off, optional OMDb API key) and the ratings already looked up, so each title is fetched once. |
 | `unlimitedStorage` | The ratings database built from IMDb's data (about 420,000 titles) is stored in IndexedDB and exceeds the default extension quota. |
-| `alarms` | A periodic alarm checks the local database's age and, if the user left automatic refresh on, re-reads the ratings file weekly and rebuilds the whole database about monthly. |
+| `alarms` | A periodic alarm checks the local database's age and, if the user left automatic refresh on, rebuilds the database from IMDb's data weekly, or at the interval the user chose. |
 | `offscreen` | Building the database (downloading and parsing IMDb's dumps) takes minutes and runs in a Web Worker, which the service worker cannot host; an offscreen document hosts the worker. |
 | Host permission `https://datasets.imdbws.com/` | Downloads IMDb's public ratings data dumps to build the local database. |
 | Host permission `https://www.omdbapi.com/` | Optional fallback lookups for titles not in the local database, only when the user has entered an OMDb API key. |
