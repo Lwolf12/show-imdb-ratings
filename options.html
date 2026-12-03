@@ -167,13 +167,13 @@
     <div class="col">
       <section>
         <h2>Ratings database
-          <span class="tip" tabindex="0" data-tip="Built in your browser from IMDb's public data; the first build takes a few minutes, and ratings start showing before the episode list has finished. Lookups then happen on your computer, with no requests to anyone. Once a week only the small ratings file is re-read; the full title list is rebuilt monthly, or sooner once many newly rated titles are waiting. The intervals can be changed under Advanced. On a metered connection, untick the automatic refresh and use Update now when convenient. The MB figures on this panel are what is read from IMDb over the network, not space on your disk; the status line says what the database takes on disk."
-                aria-label="Built in your browser from IMDb's public data; the first build takes a few minutes, and ratings start showing before the episode list has finished. Lookups then happen on your computer, with no requests to anyone. Once a week only the small ratings file is re-read; the full title list is rebuilt monthly, or sooner once many newly rated titles are waiting. The intervals can be changed under Advanced. On a metered connection, untick the automatic refresh and use Update now when convenient. The MB figures on this panel are what is read from IMDb over the network, not space on your disk; the status line says what the database takes on disk.">i</span></h2>
+          <span class="tip" tabindex="0" data-tip="Built in your browser from IMDb's public data; the first build takes a few minutes, and ratings start showing before the episode list has finished. Lookups then happen on your computer, with no requests to anyone. Once a week the database is rebuilt from IMDb's current files, which brings new titles and fresh ratings. How often can be changed under Advanced, where the small ratings file alone can also be re-read daily. On a metered connection, untick the automatic refresh and use Update now when convenient. The MB figures on this panel are what is read from IMDb over the network, not space on your disk; the status line says what the database takes on disk."
+                aria-label="Built in your browser from IMDb's public data; the first build takes a few minutes, and ratings start showing before the episode list has finished. Lookups then happen on your computer, with no requests to anyone. Once a week the database is rebuilt from IMDb's current files, which brings new titles and fresh ratings. How often can be changed under Advanced, where the small ratings file alone can also be re-read daily. On a metered connection, untick the automatic refresh and use Update now when convenient. The MB figures on this panel are what is read from IMDb over the network, not space on your disk; the status line says what the database takes on disk.">i</span></h2>
         <p id="localStatus">…</p>
         <div id="buildRow" class="row"><button id="build" type="button">Update now</button><span id="buildNote" class="note" hidden></span>
           <span id="buildBarRow" hidden><progress id="buildBar" max="1" value="0"></progress><button id="cancelBuild" type="button">Cancel</button></span>
           <span id="buildAfter" class="muted" hidden></span></div>
-        <label class="check"><input id="auto" type="checkbox"> Refresh automatically: <span id="autoText">ratings weekly (reads 9 MB), the full title list about monthly (reads 280 MB)</span></label>
+        <label class="check"><input id="auto" type="checkbox"> Refresh automatically: <span id="autoText">the whole database weekly (reads 280 MB)</span></label>
         <!-- The "All set" box after a build floats over the two lines held
              for the next-refresh text, so its coming and going moves nothing;
              that text is back once the box is closed. -->
@@ -225,19 +225,21 @@
           <summary>Advanced</summary>
           <div class="row">Refresh ratings (reads 9 MB):
             <select id="ratingsDays">
-              <option value="7">weekly</option>
+              <option value="1">daily</option>
+              <option value="7" selected>weekly</option>
               <option value="14">every 2 weeks</option>
               <option value="30">monthly</option>
             </select></div>
           <div class="row">Full rebuild (reads 280 MB):
             <select id="fullDays">
+              <option value="7">weekly</option>
               <option value="30">monthly</option>
               <option value="61">every 2 months</option>
               <option value="91">every 3 months</option>
               <option value="0">only on Update now</option>
             </select>
-            <span class="tip" tabindex="0" data-tip="The full rebuild brings new titles; the ratings refresh only updates the scores of titles already stored. Whatever the interval, the full rebuild also runs once 10,000 newly rated titles are waiting; with Update now only, nothing that big ever downloads by itself. Both wait for the next check, every six hours, and skip metered connections."
-                  aria-label="The full rebuild brings new titles; the ratings refresh only updates the scores of titles already stored. Whatever the interval, the full rebuild also runs once 10,000 newly rated titles are waiting; with Update now only, nothing that big ever downloads by itself. Both wait for the next check, every six hours, and skip metered connections.">i</span></div>
+            <span class="tip" tabindex="0" data-tip="The full rebuild brings new titles and fresh ratings; the ratings refresh only updates the scores of titles already stored, so it runs by itself only when it is set more often than the rebuild. Whatever the interval, the full rebuild also runs once 10,000 newly rated titles are waiting; with Update now only, nothing that big ever downloads by itself. Both wait for the next check, every six hours, and skip metered connections."
+                  aria-label="The full rebuild brings new titles and fresh ratings; the ratings refresh only updates the scores of titles already stored, so it runs by itself only when it is set more often than the rebuild. Whatever the interval, the full rebuild also runs once 10,000 newly rated titles are waiting; with Update now only, nothing that big ever downloads by itself. Both wait for the next check, every six hours, and skip metered connections.">i</span></div>
           <div class="row">Language titles (reads 520 MB):
             <select id="akasDays">
               <option value="91">every 3 months</option>

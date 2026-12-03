@@ -29,7 +29,7 @@
 //             with minVotes or more votes, as of the last ratings pass; a
 //             third element 1 marks an ID the database has no name for
 //             (rated since the last full build; see updateRatings). Lookups
-//             read the rating from here, so a weekly pass over the small
+//             read the rating from here, so a ratings pass over the small
 //             ratings dump refreshes every title without touching the
 //             title index; the rating in each entry is the full build's
 //             copy, kept for the ordering and as a fallback.
@@ -203,7 +203,7 @@ const RatingsDB = (() => {
   //   2  also direct-to-video, TV specials, TV shorts and shorts (builder.js
   //      TYPE), and abbreviations joined in normalise
   //   3  the ids table and episode rows carrying their imdbID, which the
-  //      weekly ratings-only pass needs
+  //      ratings-only pass needs
   const FORMAT = 3;
 
   // How old the akas extract may be before a full build fetches the file
@@ -659,7 +659,7 @@ const RatingsDB = (() => {
     await putMeta({ ...m, episodes: count, episodesPending: false, ids: (m.ids || 0) + extra.length });
   }
 
-  // The weekly pass: ratings (Map of imdbID -> [rating, votes], every row of
+  // The ratings pass: ratings (Map of imdbID -> [rating, votes], every row of
   // the ratings dump over the episode floor) replace the ids table's values
   // and the episode rows' ratings in place. IDs with minVotes or more votes
   // that the table has never seen are added, flagged nameless; the count of

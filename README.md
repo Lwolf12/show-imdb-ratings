@@ -140,15 +140,19 @@ Polish, German, French, Spanish, Portuguese, Italian and Dutch; in other
 languages titles still match, but the hints that tell a 2026 series from
 a same-named 1955 film are lost.
 
-After that the refresh is sized to what changes. Once a week only the
-ratings file (about 9 MB) is re-read and every stored rating updated in
-place; it also counts the titles that have been rated since the last full
-build. The full rebuild (all three files, about 280 MB) runs monthly, and
-sooner once that count of waiting titles is large. Both intervals can be
-changed under Advanced on the panel: the ratings weekly, every two weeks
-or monthly; the full rebuild monthly, every two or every three months,
-or only when you click Update now, for a capped connection that can take
-the 9 MB but not the 280. The panel shows the
+After that the database refreshes itself. Once a week it is rebuilt in
+full (all three files, about 280 MB, a few minutes), which is how new
+titles arrive and brings fresh ratings along. There is also a ratings
+pass that re-reads only the ratings file (about 9 MB) and updates every
+stored rating in place; it counts the titles that have been rated since
+the last full build, and a large count brings the rebuild forward. Both
+intervals can be changed under Advanced on the panel: the full rebuild
+weekly, monthly, every two or every three months, or only when you click
+Update now; the ratings daily, weekly, every two weeks or monthly. The
+ratings pass runs by itself only when it is set more often than the
+rebuild: daily ratings between weekly rebuilds, say, or weekly ratings
+with a monthly rebuild for a capped connection that can take the 9 MB but
+not the 280. The panel shows the
 title count, the dates of the last full build and ratings update, the next
 refresh with its size and due date, and progress; **Update now** is always
 a full rebuild, and **Update ratings only** under Advanced runs the 9 MB
@@ -179,7 +183,7 @@ the database doesn't have (titles rated since the last full rebuild, titles
 under 25 votes), if a key is set; OMDb may not have them either. The **Use OMDb** box on the settings panel switches all OMDb
 traffic off, the extra scores included; under OMDb only it stays on.
 An OMDb answer that names an IMDb ID is kept for good: from then on the
-title's rating comes from the local database by that ID (the weekly ratings
+title's rating comes from the local database by that ID (the ratings
 file includes titles the database has no name for yet), falling back to
 OMDb's copy, and the title is never sent to OMDb again. A name the full
 rebuild learns later still wins.
@@ -195,8 +199,8 @@ rebuild learns later still wins.
 | `background.js` | The background's shell (a service worker; an event page in Firefox, see below): the event listeners, the message router for the content scripts and the settings page, the settings window, the status report, and the content-script registrations for optional sites and added addresses while the browser grants them. |
 | `lookup.js`, `omdb.js` | Answering the content scripts: remembered answers in `chrome.storage.local` first, then the local database, then OMDb (with a concurrency limit, a daily request count and a pause after a limit error). |
 | `refresh.js`, `languages.js`, `build.js` | The automatic refresh (what is due and when), the languages chosen for titles in other languages, and the database build as the background drives it (its state, the hidden page, cancel). |
-| `db.js` | The local ratings database in IndexedDB, shared by the service worker (lookups), the build (writes) and the settings (status). Ratings live in a table by IMDb ID that the weekly pass rewrites. |
-| `builder.js`, `build-worker.js` | Build the database from IMDb's data dumps in a web worker: the full build in two stages (titles, then episodes) and the weekly ratings-only pass. |
+| `db.js` | The local ratings database in IndexedDB, shared by the service worker (lookups), the build (writes) and the settings (status). Ratings live in a table by IMDb ID that the ratings pass rewrites. |
+| `builder.js`, `build-worker.js` | Build the database from IMDb's data dumps in a web worker: the full build in two stages (titles, then episodes) and the ratings-only pass. |
 | `offscreen.html/js` | Hidden page that hosts the build worker, since the service worker can't run minutes of work itself. |
 | `store/` | Store listing text, screenshots and the scripts that build the store ZIPs and the icons. Not part of the extension. |
 | `badge.css` | Badge styling, including per-site placement tweaks. |

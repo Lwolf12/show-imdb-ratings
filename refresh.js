@@ -4,23 +4,24 @@
 // alarm fires (maybeRefresh). A background script; omdb.js says how they
 // load.
 
-// The database refresh (maybeRefresh): the ratings dump is small and
-// carries nearly every weekly change, so it is re-read weekly; the title
-// and episode lists (the bulk of the download) only when new titles are
-// due. Without a working OMDb key the full rebuild is the only way new
-// titles arrive, so it comes monthly. Those are the defaults: the settings
-// page's Advanced section stores other intervals as ratingsDays and
-// fullDays in sync storage (refreshIntervals); someone with a working OMDb
-// key, which covers new titles meanwhile, can stretch the rebuild there,
-// and fullDays 0 leaves every full rebuild to Update now (the ratings
-// pass keeps its schedule). A ratings pass that finds this many rated IDs
-// without a name brings the full rebuild forward whatever the interval:
-// titles and episodes cross the 25-vote line at a few hundred a week, so
-// the usual schedule stays well under it.
+// The database refresh (maybeRefresh). The full rebuild (the title and
+// episode lists, the bulk of the download) is the only way new titles
+// arrive, and it takes a few minutes, so it runs weekly (monthly until
+// 1.4.1) and brings fresh ratings along. The ratings pass re-reads the
+// small ratings dump alone: weekly too by default, which the rebuild then
+// covers (refreshPlan picks the rebuild when both fall due), so it runs by
+// itself only for someone who set it to daily, or the rebuild to less
+// often. Those are the defaults: the settings page's Advanced section
+// stores other intervals as ratingsDays and fullDays in sync storage
+// (refreshIntervals), and fullDays 0 leaves every full rebuild to Update
+// now (the ratings pass keeps its schedule). A ratings pass that finds
+// this many rated IDs without a name brings the full rebuild forward
+// whatever the interval: titles and episodes cross the 25-vote line at a
+// few hundred a week, so the usual schedule stays well under it.
 const RATINGS_DAYS = 7;
-const FULL_DAYS = 30;
-const RATINGS_DAYS_CHOICES = [7, 14, 30];
-const FULL_DAYS_CHOICES = [30, 61, 91, 0]; // 0: only by Update now
+const FULL_DAYS = 7;
+const RATINGS_DAYS_CHOICES = [1, 7, 14, 30]; // IMDb writes its files once a day
+const FULL_DAYS_CHOICES = [7, 30, 61, 91, 0]; // 0: only by Update now
 // How often a rebuild also reads a fresh list of titles in other
 // languages (520 MB; db.js akasStale). 0: only the Refresh titles button.
 const AKAS_DAYS_CHOICES = [91, 182, 365, 0];

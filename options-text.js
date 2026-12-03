@@ -65,11 +65,15 @@ function due(ts) {
 const WAITING = (n) => n.toLocaleString() + ' newly rated title' + (n === 1 ? '' : 's') + ' waiting for the full rebuild';
 
 // The refresh intervals (refresh.js refreshIntervals) as words.
-const EVERY = { 0: 'only when you click Update now', 7: 'weekly', 14: 'every two weeks', 30: 'monthly', 61: 'every two months', 91: 'every three months' };
+const EVERY = { 0: 'only when you click Update now', 1: 'daily', 7: 'weekly', 14: 'every two weeks', 30: 'monthly', 61: 'every two months', 91: 'every three months' };
 
-// What the automatic refresh does with the intervals in force.
+// What the automatic refresh does with the intervals in force. A rebuild
+// at least as often as the ratings pass covers it (refresh.js refreshPlan
+// picks the rebuild when both fall due), so only the rebuild is named then.
 function scheduleText(s) {
-  return 'ratings ' + EVERY[s.ratingsDays] + ' (reads 9 MB), the full title list ' + EVERY[s.fullDays] + ' (reads 280 MB)';
+  const full = 'the whole database ' + EVERY[s.fullDays] + ' (reads 280 MB)';
+  if (s.fullDays && s.fullDays <= s.ratingsDays) return full;
+  return 'ratings ' + EVERY[s.ratingsDays] + ' (reads 9 MB), ' + full;
 }
 
 // What the status line says while a build runs, in place of the database

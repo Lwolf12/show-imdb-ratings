@@ -16,10 +16,10 @@
 // Also owns the database build: it runs in a hidden offscreen page
 // (offscreen.html -> build-worker.js), started by the Update button on the
 // settings panel (a full build) and automatically by an alarm that checks a
-// few times a day what is due (refreshPlan): a ratings-only pass once a
-// week, the full rebuild once a month (both adjustable on the panel), or
-// sooner when the ratings pass has counted many titles the database has
-// no name for. Until the first build,
+// few times a day what is due (refreshPlan): the full rebuild once a
+// week, a ratings-only pass when that is set more often (both adjustable
+// on the panel), or the rebuild sooner when the ratings pass has counted
+// many titles the database has no name for. Until the first build,
 // the toolbar icon carries a "!" badge.
 //
 // Content scripts send {type: 'rating', title, kind?, refresh?} and get back

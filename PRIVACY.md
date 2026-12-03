@@ -31,9 +31,10 @@ IndexedDB, and is removed when you uninstall the extension:
 ## What leaves your browser
 
 - **To IMDb (datasets.imdbws.com)**: when you click Update now, and on the
-  schedule you chose in the settings (by default the ratings file weekly
-  and the full title list monthly; both can be set to run less often or
-  only when you click), the extension downloads IMDb's public data dumps.
+  schedule you chose in the settings (by default all of it weekly; the
+  small ratings file alone can be set to daily, and the full download to
+  less often or only when you click), the extension downloads IMDb's
+  public data dumps.
   The request carries no information about you beyond what any download
   carries (your IP address). With "OMDb only" chosen, nothing is downloaded
   from IMDb.
