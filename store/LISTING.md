@@ -52,7 +52,7 @@ eight. 121 characters.
 >
 > This requires a one-time download of approximately 520 MB, of which about 40 MB is retained. It's not needed for English-language pages.
 >
-> If you are using the language feature for non-English titles and see obvious missing IMDb ratings for a language you installed, send a screenshot of a page with the missing ratings to imdbext@grocers.com and we will probably fix it.
+> If you are using the language feature for non-English titles and see obvious missing IMDb ratings for a language you installed, send a screenshot of a page with the missing ratings to imdbext@gmail.com and we will probably fix it.
 >
 > OMDb OPTION
 >

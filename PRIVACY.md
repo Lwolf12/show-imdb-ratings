@@ -30,6 +30,6 @@ No data is sold, shared with third parties or used for advertising.
 
 ## Contact
 
-imdbext@grocers.com, or open an issue at <https://github.com/Lwolf12/show-imdb-ratings/issues>.
+imdbext@gmail.com, or open an issue at <https://github.com/Lwolf12/show-imdb-ratings/issues>.
 
 Independent project, not affiliated with or endorsed by IMDb, OMDb or any streaming service.
