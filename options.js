@@ -862,7 +862,9 @@ $('resetSettings').addEventListener('click', async () => {
 
 // After an update (background.js onInstalled), a line at the top right the
 // first time the page opens, for versions with something the user may have
-// wondered about; shown once, then forgotten.
+// wondered about; shown once, then forgotten. A version without a line of
+// its own shows the newest one the update passed over (updateNoteText):
+// a store that skipped a version must not lose that version's word.
 const UPDATE_NOTES = {
   '1.4.2': 'Updated to 1.4.2. Titles in other languages are now read again monthly (reads 520 MB); Advanced sets how often.',
   '1.4.1': 'Updated to 1.4.1. The database is now rebuilt weekly, not monthly (reads 280 MB); Advanced sets how often.',
@@ -873,11 +875,31 @@ const UPDATE_NOTES = {
     : 'Updated to 1.2.0. HBO Max moved to www.hbomax.com, which is why Chrome asked about that site.',
 };
 
+// The line for an update from one version to another: the newest note of
+// a version after from, up to to, under to's number. With from unknown,
+// only to's own note. '' when there is none.
+function updateNoteText(from, to) {
+  const parts = (v) => String(v).split('.').map(Number);
+  const cmp = (a, b) => {
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    }
+    return 0;
+  };
+  if (!to || from === to) return '';
+  const key = Object.keys(UPDATE_NOTES)
+    .filter((v) => (from ? cmp(v, from) > 0 && cmp(v, to) <= 0 : v === to))
+    .sort(cmp)
+    .pop();
+  return key ? UPDATE_NOTES[key].replace(/^Updated to [\d.]+\./, 'Updated to ' + to + '.') : '';
+}
+
 async function showUpdateNote() {
   const { updateNote } = await chrome.storage.local.get('updateNote');
   if (!updateNote) return;
-  const text = UPDATE_NOTES[updateNote.to];
-  if (!text || updateNote.from === updateNote.to) {
+  const text = updateNoteText(updateNote.from, updateNote.to);
+  if (!text) {
     await chrome.storage.local.remove('updateNote');
     return;
   }
