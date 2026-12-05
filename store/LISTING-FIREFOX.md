@@ -69,7 +69,7 @@ services, Letterboxd in a sentence of its own. 246 characters.
 >
 > In settings, enable Match titles in other languages, choose your languages (from Polish to Korean, Japanese and Chinese), and click Get titles.
 >
-> This requires a one-time download of approximately 520 MB, of which about 40 MB is retained. It's not needed for English-language pages.
+> This requires a download of approximately 520 MB, of which about 40 MB is retained. By default it is read again every three months to pick up new titles, which can be changed in settings. It's not needed for English-language pages.
 >
 > If you are using the language feature for non-English titles and see obvious missing IMDb ratings for a language you installed, send a screenshot of a page with the missing ratings to imdbext@gmail.com and we will probably fix it.
 >
