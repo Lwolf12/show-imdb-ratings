@@ -23,8 +23,10 @@ const FULL_DAYS = 7;
 const RATINGS_DAYS_CHOICES = [1, 7, 14, 30]; // IMDb writes its files once a day
 const FULL_DAYS_CHOICES = [7, 30, 61, 91, 0]; // 0: only by Update now
 // How often a rebuild also reads a fresh list of titles in other
-// languages (520 MB; db.js akasStale). 0: only the Refresh titles button.
-const AKAS_DAYS_CHOICES = [91, 182, 365, 0];
+// languages (520 MB; db.js akasStale): the rebuild's own choices, monthly
+// when none was made (db.js AKAS_DAYS). 0: only the Refresh titles button.
+// Six months and a year, offered through 1.4.1, count as no choice now.
+const AKAS_DAYS_CHOICES = [7, 30, 61, 91, 0];
 const UNKNOWN_REBUILD = 10000;
 const DOWNLOAD_MB = { ratings: 9, full: 280, akas: 520 }; // what the settings page says each costs
 

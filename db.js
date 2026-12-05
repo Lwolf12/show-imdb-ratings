@@ -208,10 +208,15 @@ const RatingsDB = (() => {
 
   // How old the akas extract may be before a full build fetches the file
   // again, unless the settings page's Advanced section chose otherwise
-  // (sync akasDays, refresh.js refreshIntervals). Titles get new
-  // translations rarely, and the file costs more than the other three
-  // together.
-  const AKAS_DAYS = 91;
+  // (sync akasDays, refresh.js refreshIntervals). A new title gets its
+  // names in other languages only when the file is read again, so a month
+  // (three through 1.4.1); not with every rebuild, because the file costs
+  // more than the other three together.
+  const AKAS_DAYS = 30;
+  // The list is read only with a rebuild, and the rebuilds come a week
+  // apart by default: a list within a tenth of its interval counts as due,
+  // or monthly would wait for the fifth weekly rebuild.
+  const AKAS_EARLY = 0.9;
 
   // Whether the extract on hand is older than days (the interval in force,
   // AKAS_DAYS when not given; 0: never, only the Refresh titles button
@@ -223,7 +228,7 @@ const RatingsDB = (() => {
   // build downloads.
   function akasStale(meta, days = AKAS_DAYS) {
     if (!days) return false;
-    return !!(meta && meta.akasAt) && Date.now() - meta.akasAt > days * 24 * 60 * 60 * 1000;
+    return !!(meta && meta.akasAt) && Date.now() - meta.akasAt > days * AKAS_EARLY * 24 * 60 * 60 * 1000;
   }
 
   // Used for both building and lookup. Keep in one place.
