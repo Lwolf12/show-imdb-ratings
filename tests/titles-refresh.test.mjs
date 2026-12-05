@@ -1,6 +1,6 @@
 // How often the list of titles in other languages is read again (sync
 // akasDays, Advanced: the Full rebuild's choices, monthly by default, or
-// only on Refresh titles) and the Refresh titles button's fresh read. The automatic side
+// off: only the Refresh titles button) and that button's fresh read. The automatic side
 // rides on the rebuilds, so the one Refresh automatically switch still
 // stops it along with every other download.
 import { test } from 'node:test';
@@ -54,7 +54,8 @@ test('the Advanced list offers the Full rebuild\'s choices, monthly first shown'
   assert.deepEqual(values('akasDays'), [...bg.call('AKAS_DAYS_CHOICES')]);
   assert.deepEqual(values('akasDays'), values('fullDays'));
   assert.match(list('akasDays'), /<option value="30" selected>monthly<\/option>/);
-  assert.match(list('akasDays'), /<option value="0">only on Refresh titles<\/option>/);
+  assert.match(list('akasDays'), /<option value="0">off \(use Refresh titles\)<\/option>/);
+  assert.match(list('fullDays'), /<option value="0">off \(use Update now\)<\/option>/);
 });
 
 test('a rebuild includes a fresh list only once the chosen interval has passed', async () => {
