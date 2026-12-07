@@ -148,7 +148,8 @@ stored rating in place; it counts the titles that have been rated since
 the last full build, and a large count brings the rebuild forward. Both
 intervals can be changed under Advanced on the panel: the full rebuild
 weekly, monthly, every two or every three months, or only when you click
-Update now; the ratings daily, weekly, every two weeks or monthly. The
+Update now; the ratings daily, weekly, every two weeks or monthly, or
+off (they then come with the rebuild, or by Update ratings only). The
 ratings pass runs by itself only when it is set more often than the
 rebuild: daily ratings between weekly rebuilds, say, or weekly ratings
 with a monthly rebuild for a capped connection that can take the 9 MB but

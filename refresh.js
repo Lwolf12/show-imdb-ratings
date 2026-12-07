@@ -14,13 +14,16 @@
 // often. Those are the defaults: the settings page's Advanced section
 // stores other intervals as ratingsDays and fullDays in sync storage
 // (refreshIntervals), and fullDays 0 leaves every full rebuild to Update
-// now (the ratings pass keeps its schedule). A ratings pass that finds
+// now (the ratings pass keeps its schedule). ratingsDays 0 switches the
+// ratings pass off: ratings then come with the rebuild alone, or by the
+// Update ratings only button; with both 0 nothing downloads by itself
+// (refreshPlan kind 'off'). A ratings pass that finds
 // this many rated IDs without a name brings the full rebuild forward
 // whatever the interval: titles and episodes cross the 25-vote line at a
 // few hundred a week, so the usual schedule stays well under it.
 const RATINGS_DAYS = 7;
 const FULL_DAYS = 7;
-const RATINGS_DAYS_CHOICES = [1, 7, 14, 30]; // IMDb writes its files once a day
+const RATINGS_DAYS_CHOICES = [1, 7, 14, 30, 0]; // IMDb writes its files once a day; 0: only by Update ratings only
 const FULL_DAYS_CHOICES = [7, 30, 61, 91, 0]; // 0: only by Update now
 // How often a rebuild also reads a fresh list of titles in other
 // languages (520 MB; db.js akasStale): the rebuild's own choices, monthly
@@ -73,7 +76,7 @@ async function refreshIntervals() {
 }
 
 // What the next automatic refresh is and when it is due, from the
-// database's meta record: { kind: 'full' | 'ratings' | 'akas', reason,
+// database's meta record: { kind: 'full' | 'ratings' | 'akas' | 'off', reason,
 // due, mb, langs, keyed, ratingsDays, fullDays, manual } (the last four
 // from refreshIntervals), or { kind: null } without a database. Shared by
 // maybeRefresh and the settings page (usage), so both tell the same story.
@@ -99,6 +102,9 @@ async function refreshIntervals() {
 // and episodes still come back (the ratings pass cannot run on such a
 // database, so nothing runs by itself), the other reasons do not, and
 // the ratings pass keeps its schedule.
+// With the ratings pass off (ratingsDays 0) the plan is the rebuild at its
+// own date; with the rebuild manual as well it is { kind: 'off' }: nothing
+// is scheduled, and the settings page says so.
 async function refreshPlan(meta, { scheduled = false } = {}) {
   if (!meta || (await omdbOnly())) return { kind: null };
   const now = Date.now();
@@ -124,7 +130,9 @@ async function refreshPlan(meta, { scheduled = false } = {}) {
     if ((meta.akasAt && RatingsDB.akasCovers(meta, langs)) || !langs.length) return { kind: 'akas', reason: 'languages', due: now, mb: 0, langs, ...s };
     if (!scheduled) return { kind: 'akas', reason: 'download', due: now, mb: DOWNLOAD_MB.akas, langs, ...s };
   }
-  if (!s.manual && fullDue <= ratingsDue) return full('age', fullDue);
+  const ratingsOff = s.ratingsDays === 0;
+  if (!s.manual && (ratingsOff || fullDue <= ratingsDue)) return full('age', fullDue);
+  if (ratingsOff) return { kind: 'off', reason: 'off', due: null, mb: 0, langs, ...s };
   return { kind: 'ratings', reason: 'age', due: ratingsDue, mb: DOWNLOAD_MB.ratings, ...s };
 }
 
@@ -136,7 +144,7 @@ async function maybeRefresh() {
   const state = await getBuildState();
   if (state.status === 'running') return;
   const plan = await refreshPlan(await RatingsDB.getMeta(), { scheduled: true });
-  if (!plan.kind || plan.due > Date.now()) return;
+  if (!plan.kind || plan.kind === 'off' || plan.due > Date.now()) return;
   if (plan.kind === 'akas') {
     // Keying the chosen languages from the extract is local work the
     // user asked for by ticking them, so it needs no automatic refresh,

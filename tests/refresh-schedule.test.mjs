@@ -99,3 +99,49 @@ test('the Advanced lists offer what the schedule accepts', () => {
   assert.deepEqual(values('fullDays'), [...bg.call('FULL_DAYS_CHOICES')]);
   assert.match(html, /<option value="1">daily<\/option>/);
 });
+
+test('the ratings pass switched off: the rebuild alone is planned, at its own date', async () => {
+  const intervals = (sync) => background(sync, builtMeta()).call('refreshIntervals')();
+  assert.equal((await intervals({ ratingsDays: 0 })).ratingsDays, 0); // off is a choice, not unset
+  const builtAt = ago(3);
+  const weekly = await plan({ ratingsDays: 0 }, builtMeta({ builtAt, ratingsAt: builtAt }));
+  assert.equal(weekly.kind, 'full');
+  assert.equal(weekly.reason, 'age');
+  assert.ok(near(weekly.due, builtAt + 7 * DAY));
+  // Ratings 20 days old with a monthly rebuild: still no ratings pass.
+  const old = ago(20);
+  const monthly = await plan({ ratingsDays: 0, fullDays: 30 }, builtMeta({ builtAt: old, ratingsAt: old }));
+  assert.equal(monthly.kind, 'full');
+  assert.ok(near(monthly.due, old + 30 * DAY));
+  const bg = background({ ratingsDays: 0, fullDays: 30 }, builtMeta({ builtAt: old, ratingsAt: old }));
+  await bg.call('maybeRefresh')();
+  await settle();
+  assert.equal(bg.sent.filter((m) => m.target === 'offscreen' && m.type === 'build').length, 0);
+});
+
+test('ratings and the rebuild both off: nothing is scheduled and nothing starts', async () => {
+  const sync = { ratingsDays: 0, fullDays: 0 };
+  const meta = builtMeta({ builtAt: ago(40), ratingsAt: ago(40) });
+  const p = await plan(sync, meta);
+  assert.equal(p.kind, 'off');
+  assert.equal(p.fullMb, 280);
+  const bg = background(sync, meta);
+  await bg.call('maybeRefresh')();
+  await settle();
+  assert.equal(bg.sent.filter((m) => m.target === 'offscreen' && m.type === 'build').length, 0);
+});
+
+test('the settings page words for the ratings pass switched off', async () => {
+  const storage = makeStorage({ sync: { ratingsDays: 0, fullDays: 0 } });
+  const bg = loadBackground({ storage, meta: builtMeta({ builtAt: ago(40), ratingsAt: ago(40) }) });
+  const page = loadOptions({ storage, background: bg });
+  await settle(100);
+  assert.equal(page.$('ratingsDays').value, '0');
+  assert.equal(page.$('autoText').textContent, 'nothing (ratings and the rebuild are off under Advanced)');
+  assert.equal(page.$('nextRefresh').textContent, 'Nothing is scheduled (Advanced). Update now rebuilds everything (reads 280 MB from IMDb).');
+  const text = page.call('scheduleText');
+  assert.equal(text({ ratingsDays: 0, fullDays: 7 }), 'the whole database weekly (reads 280 MB)');
+  assert.equal(text({ ratingsDays: 0, fullDays: 30 }), 'the whole database monthly (reads 280 MB)');
+  const html = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
+  assert.match(html.split('<select id="ratingsDays">')[1].split('</select>')[0], /<option value="0">off \(use Update ratings only\)<\/option>/);
+});

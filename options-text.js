@@ -69,10 +69,12 @@ const EVERY = { 0: 'only when you click Update now', 1: 'daily', 7: 'weekly', 14
 
 // What the automatic refresh does with the intervals in force. A rebuild
 // at least as often as the ratings pass covers it (refresh.js refreshPlan
-// picks the rebuild when both fall due), so only the rebuild is named then.
+// picks the rebuild when both fall due), so only the rebuild is named then,
+// as it is with the ratings pass off. Both off: nothing runs by itself.
 function scheduleText(s) {
+  if (!s.ratingsDays && !s.fullDays) return 'nothing (ratings and the rebuild are off under Advanced)';
   const full = 'the whole database ' + EVERY[s.fullDays] + ' (reads 280 MB)';
-  if (s.fullDays && s.fullDays <= s.ratingsDays) return full;
+  if (!s.ratingsDays || (s.fullDays && s.fullDays <= s.ratingsDays)) return full;
   return 'ratings ' + EVERY[s.ratingsDays] + ' (reads 9 MB), ' + full;
 }
 
@@ -158,6 +160,10 @@ function nextRefresh(u) {
     return 'Automatic refresh is off. Update now rebuilds everything (reads ' + mb + ' MB from IMDb' + (n.akas ? ', with a fresh list of titles in other languages' : '') + ').';
   }
   if (!n.kind) return '';
+  // Ratings and the rebuild both off (Advanced): nothing downloads by itself.
+  if (n.kind === 'off') {
+    return 'Nothing is scheduled (Advanced). Update now rebuilds everything (reads ' + n.fullMb + ' MB from IMDb' + (n.akas ? ', with a fresh list of titles in other languages' : '') + ').';
+  }
   if (n.kind === 'ratings') {
     return 'Next: ratings only, ' + due(n.due) + '. New titles arrive with the full rebuild.';
   }
