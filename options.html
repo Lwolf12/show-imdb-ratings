@@ -74,8 +74,9 @@
     /* The Sites list: two columns like the languages list, seven rows
        tall whatever it holds, so the nine sites (five rows) leave room for
        two added addresses (full-width rows) before it scrolls, and adding
-       one moves nothing below. Ticked rows first, ordered once when the
-       page opens, so a tick moves nothing either. The settings window
+       one moves nothing below. Ticked rows first (Netflix alone on a new
+       install), ordered once when the page opens, so a tick moves nothing
+       either. The settings window
        (background.js SETTINGS_WINDOW) is sized for this. */
     .sites { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; height: 153px; align-content: start; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 2px 8px; margin: 2px 0 0; font-size: 13px; }
     .sites label.check { margin: 1px 0; white-space: nowrap; }
@@ -133,6 +134,7 @@
     details summary { cursor: pointer; color: #666; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; }
     details .row { margin: 6px 0; }
     .sumhint { text-transform: none; letter-spacing: 0; color: #888; margin-left: 6px; }   /* what the fold holds, in plain case beside its name */
+    h2 .side { margin-left: auto; font-weight: 400; white-space: nowrap; }   /* at the heading's right end: the Sites hint and its All on */
     /* The four Advanced buttons sit two by two, each with its note under it,
        so the open section takes half the height of a row per button. */
     .adv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0 2px; }
@@ -270,8 +272,9 @@
     <div class="col">
       <section>
         <h2>Sites
-          <span class="tip left" tabindex="0" data-tip="The eight streaming services are on from the start; untick one to stop seeing ratings there. A site marked new is off until you tick it, and the browser then asks to allow it. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded."
-                aria-label="The eight streaming services are on from the start; untick one to stop seeing ratings there. A site marked new is off until you tick it, and the browser then asks to allow it. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded.">i</span></h2>
+          <span class="tip left" tabindex="0" data-tip="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded."
+                aria-label="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded.">i</span>
+          <span class="sumhint side">tick the ones you use · <button id="allSites" type="button" class="textbtn" title="Ticks every site; the browser asks once to allow those it has not yet">All on</button></span></h2>
         <div id="siteList" class="sites"></div>
         <div id="siteAdd" class="row">
           <input id="siteAddress" type="text" placeholder="Add an address: host, or host/path" spellcheck="false" autocomplete="off">

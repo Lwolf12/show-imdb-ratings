@@ -301,17 +301,18 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // content.js consults on its pages); the added addresses themselves are
 // in "addresses" (name -> [address]).
 //
-// The eight required sites toggle on and off. An optional site, and
-// every added address, also needs the browser's permission for its
-// address: ticking asks for it, inside the click, the only time the
-// browser allows the question; unticking an optional site gives the
-// permission back, unticking an address keeps it, so ticking again is
-// instant. Firefox treats the required sites the same way: it lets the
-// user withdraw a site's access on about:addons, so a required site there
-// shows unticked while access is withdrawn, ticking asks again (for the
-// content script's own patterns: Firefox accepts exactly what the manifest
-// declares) and unticking keeps the access, the extension just staying
-// idle there.
+// Netflix, the one required site, toggles on and off. Every other site
+// is optional and, like every added address, also needs the browser's
+// permission for its address: ticking asks for it, inside the click, the
+// only time the browser allows the question; unticking an optional site
+// gives the permission back, unticking an address keeps it, so ticking
+// again is instant. All on (beside the heading) ticks every site with one
+// question for all that still need one. Firefox treats the required site
+// the same way: it lets the user withdraw a site's access on about:addons,
+// so Netflix there shows unticked while access is withdrawn, ticking asks
+// again (for the content script's own patterns: Firefox accepts exactly
+// what the manifest declares) and unticking keeps the access, the
+// extension just staying idle there.
 const SL = IMDBEXT_SITES;
 const siteRows = []; // [{key, name, address|null, box, label, hint, granted}] in list order
 let knownAddresses = {}; // the "addresses" object as last loaded (the add row checks against it before asking the browser)
@@ -383,7 +384,42 @@ async function loadSites() {
     list.appendChild(row.label);
     siteRows.push(row);
   }
+  allSitesState();
 }
+
+// All on has nothing to do once every site in the table is ticked.
+function allSitesState() {
+  $('allSites').disabled = siteRows.every((row) => row.address || row.box.checked);
+}
+
+// All on: every site in the table ticked (added addresses keep their own
+// ticks), with one question to the browser for those it does not grant yet.
+$('allSites').addEventListener('click', async () => {
+  const rows = siteRows.filter((row) => !row.address && !row.busy);
+  const ask = rows.filter((row) => needsGrant(row) && !row.granted);
+  for (const row of rows) row.busy = true;
+  try {
+    if (ask.length) {
+      // Must be the first await: the browser only asks during the click.
+      const granted = await chrome.permissions.request({ origins: ask.flatMap(patternsOf) }).catch(() => false);
+      if (!granted) {
+        say('Nothing changed: access to the sites was not allowed.', 'bad');
+        return;
+      }
+      for (const row of ask) {
+        row.granted = true;
+        row.hint.textContent = siteHint(row);
+      }
+    }
+    for (const row of rows) row.box.checked = true;
+    await saveSites();
+    await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
+  } finally {
+    for (const row of rows) row.busy = false;
+    allSitesState();
+  }
+  say('All sites on.' + (ask.length ? ' Reload any streaming tab that was already open.' : ''));
+});
 
 // Access granted or withdrawn elsewhere (Site access on chrome://extensions,
 // about:addons): the ticks follow, in place. The browser fires the same
@@ -408,6 +444,7 @@ async function refreshGrants(added) {
     }
     row.hint.textContent = siteHint(row);
   }
+  allSitesState();
 }
 if (chrome.permissions.onAdded) {
   chrome.permissions.onAdded.addListener(() => refreshGrants(true));
@@ -466,6 +503,7 @@ async function siteChanged(row) {
     if (registered(row)) await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
   } finally {
     row.busy = false;
+    allSitesState();
   }
   say(label + (box.checked ? ' on.' : ' off.') + note);
 }
@@ -830,8 +868,8 @@ $('omdbOnly').addEventListener('change', async () => {
   refreshStats();
 });
 
-// Every setting back to its default: the required sites on and the
-// optional ones off, no added addresses, badges always with the star
+// Every setting back to its default: Netflix on and the optional sites
+// off, no added addresses, badges always with the star
 // label, no extras, OMDb lookups on if there is a key, the local database
 // with the default refresh. The key and the database stay.
 const SETTING_KEYS = ['autoRefresh', 'ratingsDays', 'fullDays', 'akasDays', 'ratingsSource', 'otherLanguages', 'titleLangs', 'sites', 'addresses', 'cardBadges', 'hideNA', 'badgeLabel', 'badgeSize', 'omdbFallback', 'extraRatings'];
@@ -895,7 +933,22 @@ function updateNoteText(from, to) {
   return key ? UPDATE_NOTES[key].replace(/^Updated to [\d.]+\./, 'Updated to ' + to + '.') : '';
 }
 
+// The update to 2.0.0 comes first: the sites it left off (background.js
+// noteSitesOff), said once; the version's own line then waits for the
+// next open. Sites ticked again meanwhile need no word.
+const SITES_OFF_NOTE = 'Updated to version 2. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.';
+
 async function showUpdateNote() {
+  const { sitesOff } = await chrome.storage.local.get('sitesOff');
+  if (Array.isArray(sitesOff) && sitesOff.length) {
+    if ($('status').className === 'bad') return;
+    const still = siteRows.some((row) => !row.address && sitesOff.includes(row.name) && !row.box.checked);
+    await chrome.storage.local.remove('sitesOff');
+    if (still) {
+      say(SITES_OFF_NOTE);
+      return;
+    }
+  }
   const { updateNote } = await chrome.storage.local.get('updateNote');
   if (!updateNote) return;
   const text = updateNoteText(updateNote.from, updateNote.to);

@@ -146,6 +146,14 @@ sites); 1280×800 PNG.
 > "websiteContent" data-collection permission, which the settings page
 > requests when OMDb is turned on.
 >
+> Since 2.0.0 only Netflix has a content script in the manifest. The
+> other seven streaming sites are host permissions like Letterboxd:
+> background.js registers each one's content script with
+> scripting.registerContentScripts while Firefox allows its host, and a
+> site Firefox does not allow shows unticked on the settings page, where
+> ticking it asks for that host. www.omdbapi.com is no longer a host
+> permission (OMDb answers any origin).
+>
 > Since 1.3.0 the manifest lists letterboxd.com and https://*/* among the
 > host permissions (optional in Firefox, like all of them). Letterboxd is
 > off until the user ticks it on the settings page, which asks for that
@@ -162,5 +170,6 @@ sites); 1280×800 PNG.
 > exactly as in the repository.
 >
 > To test: install, click Update now in the settings window (a few
-> minutes), then open https://tubitv.com/ or https://tv.apple.com/, which
-> work without an account; title cards get IMDb rating badges.
+> minutes), tick Tubi under Sites if it is not ticked, then open
+> https://tubitv.com/, which works without an account; title cards get
+> IMDb rating badges.

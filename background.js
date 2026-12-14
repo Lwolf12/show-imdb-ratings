@@ -98,6 +98,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     // for versions that need a word (options.js UPDATE_NOTES).
     if (details.reason === 'update') {
       chrome.storage.local.set({ updateNote: { from: details.previousVersion || '', to: chrome.runtime.getManifest().version } });
+      noteSitesOff(details.previousVersion).then(updateBadge);
     }
     maybeRefresh();
   }
@@ -106,19 +107,50 @@ chrome.runtime.onInstalled.addListener((details) => {
 // A "!" on the toolbar icon while setup is needed (no database and no
 // working OMDb key, the same test as the pages' notice), so a user who closed
 // the panel still sees that it isn't finished. OMDb-only users get no "!".
+// Also while the update to 2.0.0 has left sites off that the settings
+// page has not yet told the user about (noteSitesOff).
 updateBadge();
+
+// 2.0.0 made every site but Netflix optional, so that the browser's
+// install dialog names Netflix and the IMDb files instead of a dozen
+// sites. For someone updating from 1.x, Chrome then withdraws the access
+// those seven sites had (a required permission that becomes optional is
+// not carried over), and their ratings stop until each is ticked again.
+// The sites that were on and are no longer granted are noted here, once,
+// on the update: the toolbar icon gets a "!" and the settings page a line
+// (options.js showUpdateNote) with All on beside the list, which asks for
+// them in one question. Where the browser kept the access, nothing is
+// noted.
+const ONCE_REQUIRED = ['primevideo', 'hulu', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi'];
+
+async function noteSitesOff(previousVersion) {
+  if (!(parseInt(previousVersion, 10) < 2)) return;
+  const S = IMDBEXT_SITES;
+  const { sites = {} } = await chrome.storage.sync.get('sites');
+  const off = [];
+  for (const name of ONCE_REQUIRED) {
+    if (sites[name] === false) continue; // unticked by the user before the update
+    if (!(await chrome.permissions.contains({ origins: S.SITES[name].addresses.map(S.patternOf) }))) off.push(name);
+  }
+  if (off.length) await chrome.storage.local.set({ sitesOff: off });
+}
 
 // The toolbar icon's badge: "!" while the database is missing and OMDb
 // cannot stand in, the percentage while a build runs (build.js calls this
 // on every whole percent), nothing otherwise.
 async function updateBadge() {
   const { needed, building } = await setupStatus();
+  const { sitesOff } = await chrome.storage.local.get('sitesOff');
+  const sites = Array.isArray(sitesOff) && sitesOff.length > 0;
   const pct = building ? Math.round(((await getBuildState()).pct || 0) * 100) + '%' : '';
-  await chrome.action.setBadgeText({ text: building ? pct : needed ? '!' : '' });
+  await chrome.action.setBadgeText({ text: building ? pct : needed || sites ? '!' : '' });
   await chrome.action.setBadgeBackgroundColor({ color: '#f5c518' });
   await chrome.action.setBadgeTextColor({ color: '#000' });
   await chrome.action.setTitle({
-    title: building ? 'IMDb Ratings: building the database, ' + pct : needed ? 'IMDb Ratings: click to build the ratings database' : 'IMDb Ratings: settings',
+    title: building ? 'IMDb Ratings: building the database, ' + pct
+      : needed ? 'IMDb Ratings: click to build the ratings database'
+      : sites ? 'IMDb Ratings: sites other than Netflix are off since version 2; click to turn yours on'
+      : 'IMDb Ratings: settings',
   });
 }
 
@@ -142,6 +174,7 @@ async function buildBadge(pct) {
 
 // A language change has its own listener in languages.js.
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.sitesOff) updateBadge();
   if (area !== 'sync') return;
   if (changes.omdbKey) omdbKeyRejected = false;
   if (changes.omdbKey || changes.omdbFallback || changes.ratingsSource) updateBadge();
@@ -176,17 +209,17 @@ chrome.runtime.onStartup.addListener(() => {
   maybeRefresh();
 });
 
-// Optional sites and the user's own addresses (sites-list.js). Adding a
-// required host to an update makes Chrome switch the extension off for
-// everyone until they accept the new permission, so every site since 1.3
-// is optional instead: the settings ask the browser for access when the
-// user ticks it, and while access is granted its content script is
+// Optional sites and the user's own addresses (sites-list.js). Every site
+// but Netflix is optional: the settings ask the browser for access when
+// the user ticks it, and while access is granted its content script is
 // registered here, one registration per address (id name@address). The
 // addresses the user added under a site (sync storage "addresses") are
 // registered the same way; one wider than the site's own address
 // (www.amazon.com over www.amazon.com/gp/video) excludes the site's own
-// patterns, which the manifest's script already covers, so no page gets
-// the content script twice. Granting or removing access anywhere (the
+// patterns, which the site's own script covers, so no page gets the
+// content script twice. A registration outlives an update, so one whose
+// files or patterns are no longer what is wanted (2.0.0 put sites-list.js
+// ahead of the adapter) is replaced. Granting or removing access anywhere (the
 // settings, or Site access on chrome://extensions) lands in
 // permissions.onAdded/onRemoved; checked again whenever the worker starts
 // and whenever the addresses change. Needs "scripting" in the manifest's
@@ -205,7 +238,7 @@ async function wantedScripts() {
   const want = [];
   for (const name of S.NAMES) {
     const site = S.SITES[name];
-    const js = [S.adapterFile(name), 'content.js'];
+    const js = S.scriptFiles(name);
     const own = site.addresses.map(S.patternOf);
     if (site.optional) for (const a of site.addresses) want.push({ id: S.scriptId(name, a), matches: [S.patternOf(a)], js });
     for (const a of S.addedTo(name, addresses)) {
@@ -218,16 +251,21 @@ async function wantedScripts() {
 
 async function registerOptionalSites() {
   if (!chrome.scripting) return;
-  const registered = new Set((await chrome.scripting.getRegisteredContentScripts()).map((s) => s.id));
+  const registered = new Map((await chrome.scripting.getRegisteredContentScripts()).map((s) => [s.id, s]));
   const want = await wantedScripts();
+  const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
   const keep = new Set();
   const add = [];
   for (const script of want) {
     if (!(await chrome.permissions.contains({ origins: script.matches }))) continue;
-    keep.add(script.id);
-    if (!registered.has(script.id)) add.push({ ...script, css: ['badge.css'], runAt: 'document_idle' });
+    const have = registered.get(script.id);
+    if (have && same(have.js, script.js) && same(have.matches, script.matches) && same(have.excludeMatches, script.excludeMatches)) {
+      keep.add(script.id);
+      continue;
+    }
+    add.push({ ...script, css: ['badge.css'], runAt: 'document_idle' });
   }
-  const stale = [...registered].filter((id) => !keep.has(id));
+  const stale = [...registered.keys()].filter((id) => !keep.has(id));
   if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
   if (add.length) await chrome.scripting.registerContentScripts(add);
 }

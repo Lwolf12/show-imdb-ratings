@@ -626,17 +626,19 @@
   // a site missing from it is on. An address the user added under a site
   // (sites-list.js; "www.amazon.co.uk/gp/video") has a switch of its own
   // in the same object, keyed by the address, which rules on its pages;
-  // the site's own switch rules on the addresses the manifest gives it.
-  // One read on a disabled site, then nothing.
+  // the site's own switch rules on the site's own addresses (the table in
+  // sites-list.js, loaded ahead of the adapter). One read on a disabled
+  // site, then nothing.
   const underAddress = (address) => {
     const slash = address.indexOf('/');
     const host = slash < 0 ? address : address.slice(0, slash);
     const path = slash < 0 ? '' : address.slice(slash);
     return host === location.hostname && (!path || location.pathname === path || location.pathname.startsWith(path + '/'));
   };
-  const ownPage = () => (chrome.runtime.getManifest().content_scripts || [])
-    .filter((cs) => (cs.js || []).some((f) => f === 'sites/' + site.name + '.js' || f.endsWith('/sites/' + site.name + '.js')))
-    .some((cs) => cs.matches.some((m) => underAddress(m.replace(/^https:\/\//, '').replace(/\/\*$/, ''))));
+  const ownPage = () => {
+    const own = typeof IMDBEXT_SITES !== 'undefined' && IMDBEXT_SITES.SITES[site.name];
+    return !!own && own.addresses.some(underAddress);
+  };
   function enabled(sites) {
     if (!sites) return true;
     if (!ownPage()) {

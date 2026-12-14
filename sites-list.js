@@ -3,21 +3,24 @@
 // grants), the settings page (the Sites list and its add row) and the
 // tests. Chrome's service worker loads it with importScripts, Firefox lists
 // it in the manifest before background.js, options.html has a script tag
-// for it, and tests load it in a vm context.
+// for it, every content script has it first in its file list (content.js
+// asks it which pages are a site's own), and tests load it in a vm context.
 //
 // Each site is keyed by its adapter's name (sites/<name>.js) and has a
 // label and its addresses: a host, optionally followed by a path
 // ("www.amazon.com/gp/video"); the content script runs under that path
 // only, never on the rest of the host.
 //
-// Two kinds of site. The eight from 1.2 are required: their content
-// scripts are in the manifest with these same addresses as match patterns
-// (tests/sites.test.mjs checks they agree), and those patterns never
-// change, since widening a required permission makes Chrome switch the
-// extension off for everyone until they accept it. Every site added since
-// is optional: its patterns sit under optional_host_permissions, the
-// browser asks for them only when the user ticks the site, and the
-// background registers its content script while access is granted.
+// Two kinds of site. Netflix is required: its content script is in the
+// manifest with these same addresses as match patterns (tests/sites.test.mjs
+// checks they agree), so it works from the moment of install and is the
+// one streaming site the browser's install dialog names. Every other site
+// is optional (since 2.0.0; Letterboxd since 1.3.0): its patterns sit
+// under optional_host_permissions, the browser asks for them only when
+// the user ticks the site, and the background registers its content
+// script while access is granted. An update can therefore add a site
+// without Chrome switching the extension off for everyone until they
+// accept a new permission.
 //
 // The user can also add an address of their own under any site, for a
 // country store (www.amazon.co.uk/gp/video) or a site that moved: the
@@ -28,20 +31,19 @@
 
 const IMDBEXT_SITES = (() => {
   // In the order the settings list shows them (among sites in the same
-  // state), the required eight first.
+  // state). Optional: ticked by the user, never on by itself.
   const SITES = {
     netflix: { label: 'Netflix', addresses: ['www.netflix.com'] },
-    primevideo: { label: 'Prime Video', addresses: ['www.amazon.com/gp/video', 'www.primevideo.com'] },
-    hulu: { label: 'Hulu', addresses: ['www.hulu.com'] },
+    primevideo: { label: 'Prime Video', addresses: ['www.amazon.com/gp/video', 'www.primevideo.com'], optional: true },
+    hulu: { label: 'Hulu', addresses: ['www.hulu.com'], optional: true },
     // HBO Max moved its web app from play.hbomax.com to www.hbomax.com in
     // November 2026; the old address stays while it still serves pages.
-    hbomax: { label: 'HBO Max', addresses: ['www.hbomax.com', 'play.hbomax.com'] },
-    appletv: { label: 'Apple TV', addresses: ['tv.apple.com'] },
-    disneyplus: { label: 'Disney+', addresses: ['www.disneyplus.com'] },
-    paramountplus: { label: 'Paramount+', addresses: ['www.paramountplus.com'] },
-    tubi: { label: 'Tubi', addresses: ['tubitv.com'] },
-    // Optional since 1.3.0: ticked by the user, never on by itself.
-    letterboxd: { label: 'Letterboxd', addresses: ['letterboxd.com'], optional: true, note: 'new in 1.3' },
+    hbomax: { label: 'HBO Max', addresses: ['www.hbomax.com', 'play.hbomax.com'], optional: true },
+    appletv: { label: 'Apple TV', addresses: ['tv.apple.com'], optional: true },
+    disneyplus: { label: 'Disney+', addresses: ['www.disneyplus.com'], optional: true },
+    paramountplus: { label: 'Paramount+', addresses: ['www.paramountplus.com'], optional: true },
+    tubi: { label: 'Tubi', addresses: ['tubitv.com'], optional: true },
+    letterboxd: { label: 'Letterboxd', addresses: ['letterboxd.com'], optional: true },
   };
   const NAMES = Object.keys(SITES);
   const REQUIRED = NAMES.filter((n) => !SITES[n].optional);
@@ -50,6 +52,9 @@ const IMDBEXT_SITES = (() => {
   // only as the exact address the user typed, never as a whole.
   const ANY_SITE = 'https://*/*';
   const adapterFile = (name) => 'sites/' + name + '.js';
+  // A site's content script, in load order: this table, the adapter, the
+  // generic script (the manifest's entry and every registration alike).
+  const scriptFiles = (name) => ['sites-list.js', adapterFile(name), 'content.js'];
 
   // A hostname: labels of letters, digits and hyphens, at least one dot, a
   // TLD of letters. No wildcards: an address is one host.
@@ -129,7 +134,7 @@ const IMDBEXT_SITES = (() => {
     return NAMES.find((n) => HOST_WORDS[n] && HOST_WORDS[n].test(host)) || null;
   }
 
-  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, guessSite };
+  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, guessSite };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IMDBEXT_SITES;

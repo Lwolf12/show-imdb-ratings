@@ -1,6 +1,6 @@
 # Privacy policy: Show IMDb Ratings on Streaming Services
 
-Last updated: 2026-12-03
+Last updated: 2026-12-13
 
 This extension shows IMDb ratings on streaming sites. It has no accounts, no analytics, no advertising and no server of its own. The developer receives nothing.
 
@@ -22,7 +22,7 @@ Nothing else is sent. The extension does not collect or send your browsing histo
 
 ## Where it runs
 
-Only on the supported streaming sites, on Letterboxd if you turn it on, and on addresses you add yourself in the settings.
+Only on Netflix, on the other supported sites you turn on in the settings, and on addresses you add yourself there.
 
 ## Sharing
 

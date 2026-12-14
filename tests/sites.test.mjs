@@ -1,12 +1,14 @@
-// The sites table (sites-list.js, 1.3.0): that the manifest agrees with
-// it, the address checks, the background's registrations for optional
-// sites and added addresses, and the settings page's Sites list.
+// The sites table (sites-list.js, 1.3.0; every site but Netflix optional
+// since 2.0.0): that the manifest agrees with it, the address checks, the
+// background's registrations for optional sites and added addresses, the
+// settings page's Sites list with its All on, and what an update from
+// 1.x is told.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
-import { makeStorage, makeGrants, makeScripting, loadBackground, loadOptions, settle, BACKGROUND_SCRIPTS } from './harness.mjs';
+import { makeStorage, makeGrants, makeScripting, loadBackground, loadOptions, builtMeta, settle, BACKGROUND_SCRIPTS } from './harness.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
@@ -15,10 +17,11 @@ const manifest = JSON.parse(read('manifest.json'));
 
 test('the manifest agrees with the table: required sites as content scripts, optional ones as optional hosts', () => {
   for (const name of S.REQUIRED) {
-    const cs = manifest.content_scripts.find((c) => c.js[0] === S.adapterFile(name));
+    const cs = manifest.content_scripts.find((c) => c.js.includes(S.adapterFile(name)));
     assert.ok(cs, name + ' has a content script');
     assert.deepEqual([...cs.matches].sort(), S.SITES[name].addresses.map(S.patternOf).sort(), name + "'s patterns");
-    assert.deepEqual(cs.js, [S.adapterFile(name), 'content.js']);
+    assert.deepEqual(cs.js, ['sites-list.js', S.adapterFile(name), 'content.js'], 'the table first: content.js asks it which pages are the site\'s own');
+    assert.deepEqual(cs.js, S.scriptFiles(name));
   }
   assert.equal(manifest.content_scripts.length, S.REQUIRED.length, 'no content script outside the table');
   for (const name of S.OPTIONAL) {
@@ -28,6 +31,18 @@ test('the manifest agrees with the table: required sites as content scripts, opt
   assert.ok(manifest.permissions.includes('scripting'), 'scripting, for the registrations');
   for (const name of S.NAMES) assert.ok(existsSync(new URL(S.adapterFile(name), root)), S.adapterFile(name));
   assert.ok(S.SITES.letterboxd.optional, 'Letterboxd is optional');
+});
+
+// What Chrome's install dialog is made from: the required hosts and the
+// content scripts' hosts. 2.0.0 leaves two, which Chrome names in one
+// sentence; four or more become a scrolling list.
+test('the install asks for Netflix and the IMDb files, nothing else', () => {
+  assert.deepEqual(S.REQUIRED, ['netflix']);
+  assert.deepEqual(manifest.host_permissions, ['https://datasets.imdbws.com/']);
+  assert.deepEqual(manifest.content_scripts.flatMap((c) => c.matches), ['https://www.netflix.com/*']);
+  assert.deepEqual(manifest.optional_host_permissions, [...S.OPTIONAL.flatMap((n) => S.SITES[n].addresses.map(S.patternOf)), S.ANY_SITE], 'the optional sites in the table\'s order, then the catch-all');
+  assert.ok(!read('manifest.json').includes('omdbapi'), 'OMDb answers any origin; no permission for it');
+  assert.equal(S.OPTIONAL.length, 8);
 });
 
 test('the Firefox manifest lists the optional hosts as host permissions and loads sites-list.js', () => {
@@ -82,12 +97,12 @@ test('the background registers optional sites and added addresses while granted,
   assert.deepEqual([...scripting.scripts.keys()].sort(), ['letterboxd@letterboxd.com', 'primevideo@www.amazon.co.uk/gp/video']);
   const uk = scripting.scripts.get('primevideo@www.amazon.co.uk/gp/video');
   assert.deepEqual(uk.matches, ['https://www.amazon.co.uk/gp/video/*']);
-  assert.deepEqual(uk.js, ['sites/primevideo.js', 'content.js']);
+  assert.deepEqual(uk.js, ['sites-list.js', 'sites/primevideo.js', 'content.js']);
   assert.equal(uk.excludeMatches, undefined);
-  assert.deepEqual(scripting.scripts.get('letterboxd@letterboxd.com').js, ['sites/letterboxd.js', 'content.js']);
+  assert.deepEqual(scripting.scripts.get('letterboxd@letterboxd.com').js, ['sites-list.js', 'sites/letterboxd.js', 'content.js']);
 
-  // The wider address excludes the site's own pages, which the manifest's
-  // script already covers.
+  // The wider address excludes the site's own pages, which the site's
+  // own script covers once it is allowed.
   grants.set.add('https://www.amazon.com/*');
   await bg.message({ type: 'sync-sites' });
   const wide = scripting.scripts.get('primevideo@www.amazon.com');
@@ -106,6 +121,30 @@ test('the background registers optional sites and added addresses while granted,
   assert.deepEqual([...scripting.scripts.keys()], ['primevideo@www.amazon.com']);
 });
 
+test('an optional site is registered once per address while its own patterns are granted', async () => {
+  const storage = makeStorage({ sync: {} });
+  const grants = makeGrants(['https://www.hbomax.com/*', 'https://play.hbomax.com/*', 'https://www.primevideo.com/*']);
+  const scripting = makeScripting();
+  loadBackground({ storage, grants, scripting });
+  await settle();
+  assert.deepEqual([...scripting.scripts.keys()].sort(), ['hbomax@play.hbomax.com', 'hbomax@www.hbomax.com', 'primevideo@www.primevideo.com'], 'Netflix is the manifest\'s; www.amazon.com/gp/video is not granted');
+});
+
+test('a registration left by an older version is replaced when its files are no longer the wanted ones', async () => {
+  // Registrations outlive an update: 1.3 registered Letterboxd without
+  // sites-list.js, which content.js now needs ahead of the adapter.
+  const storage = makeStorage({ sync: {} });
+  const grants = makeGrants(['https://letterboxd.com/*']);
+  const scripting = makeScripting();
+  scripting.scripts.set('letterboxd@letterboxd.com', { id: 'letterboxd@letterboxd.com', matches: ['https://letterboxd.com/*'], js: ['sites/letterboxd.js', 'content.js'], css: ['badge.css'], runAt: 'document_idle' });
+  const bg = loadBackground({ storage, grants, scripting });
+  await settle();
+  assert.deepEqual(scripting.scripts.get('letterboxd@letterboxd.com').js, ['sites-list.js', 'sites/letterboxd.js', 'content.js']);
+  const kept = scripting.scripts.get('letterboxd@letterboxd.com');
+  await bg.message({ type: 'sync-sites' });
+  assert.equal(scripting.scripts.get('letterboxd@letterboxd.com'), kept, 'left alone once it is what is wanted');
+});
+
 // The settings page over the background, with the browser's grants shared.
 async function page({ sync = {}, granted = [], allow = true, firefox = false } = {}) {
   const storage = makeStorage({ sync });
@@ -117,13 +156,82 @@ async function page({ sync = {}, granted = [], allow = true, firefox = false } =
   return { storage, grants, scripting, background, options };
 }
 
-test('the Sites list: ticked rows first in the table order, the new site unticked, an address row under its site', async () => {
-  const { options } = await page({ sync: { sites: { hulu: false }, addresses: { primevideo: ['www.amazon.co.uk/gp/video'] } }, granted: ['https://www.amazon.co.uk/gp/video/*'] });
+// Every optional site's own patterns, as a browser that allows them all.
+const ALL_SITES = S.OPTIONAL.flatMap((n) => S.SITES[n].addresses.map(S.patternOf));
+const patterns = (...names) => names.flatMap((n) => S.SITES[n].addresses.map(S.patternOf));
+
+test('a new install: Netflix ticked, every other site unticked, All on ready', async () => {
+  const { options, scripting } = await page();
   const rows = options.siteRows();
-  assert.deepEqual(rows.map((r) => r.key), ['netflix', 'primevideo', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi', 'www.amazon.co.uk/gp/video', 'hulu', 'letterboxd']);
-  assert.deepEqual(rows.map((r) => r.checked), [true, true, true, true, true, true, true, true, false, false]);
-  assert.equal(rows.find((r) => r.key === 'letterboxd').hint, '(new in 1.3)');
+  assert.deepEqual(rows.map((r) => r.key), ['netflix', 'primevideo', 'hulu', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi', 'letterboxd']);
+  assert.deepEqual(rows.map((r) => r.checked), [true, false, false, false, false, false, false, false, false]);
+  assert.ok(rows.every((r) => r.hint === ''), 'no site carries a note');
+  assert.equal(options.$('allSites').disabled, false);
+  assert.deepEqual([...scripting.scripts.keys()], []);
+});
+
+test('the Sites list: ticked rows first in the table order, an address row under its site', async () => {
+  const { options } = await page({
+    sync: { sites: { hulu: false }, addresses: { primevideo: ['www.amazon.co.uk/gp/video'] } },
+    granted: [...patterns('primevideo', 'hulu', 'tubi'), 'https://www.amazon.co.uk/gp/video/*'],
+  });
+  const rows = options.siteRows();
+  assert.deepEqual(rows.map((r) => r.key), ['netflix', 'primevideo', 'tubi', 'www.amazon.co.uk/gp/video', 'hulu', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'letterboxd']);
+  assert.deepEqual(rows.map((r) => r.checked), [true, true, true, true, false, false, false, false, false, false]);
+  assert.equal(rows.find((r) => r.key === 'letterboxd').hint, '');
   assert.equal(rows.find((r) => r.key === 'www.amazon.co.uk/gp/video').hint, '(Prime Video)');
+});
+
+test('ticking a streaming service asks for its addresses and registers each; unticking gives them back', async () => {
+  const { options, storage, grants, scripting } = await page();
+  const input = options.siteRows().find((r) => r.key === 'primevideo').label.querySelector('input');
+  input.checked = true;
+  await input.dispatch('change');
+  await settle();
+  assert.deepEqual(grants.asked, [['https://www.amazon.com/gp/video/*', 'https://www.primevideo.com/*']]);
+  assert.equal(storage.areas.sync.sites.primevideo, true);
+  assert.deepEqual([...scripting.scripts.keys()].sort(), ['primevideo@www.amazon.com/gp/video', 'primevideo@www.primevideo.com']);
+  assert.match(options.$('status').textContent, /Prime Video on\. Reload any Prime Video tab/);
+  assert.equal(storage.areas.sync.sites.hulu, undefined, 'a site not allowed here is not written as off');
+
+  input.checked = false;
+  await input.dispatch('change');
+  await settle();
+  assert.equal(storage.areas.sync.sites.primevideo, false);
+  assert.equal(grants.set.size, 0, 'the grants are given back');
+  assert.deepEqual([...scripting.scripts.keys()], []);
+});
+
+test('All on: one question for every site not yet allowed, all ticked, saved and registered', async () => {
+  const { options, storage, grants, scripting } = await page({ sync: { sites: { hulu: false } }, granted: patterns('hulu', 'tubi') });
+  const $ = options.$;
+  assert.equal(options.siteRows().find((r) => r.key === 'hulu').checked, false, 'allowed, switched off');
+  await $('allSites').dispatch('click');
+  await settle();
+  assert.equal(grants.asked.length, 1, 'one question');
+  assert.deepEqual([...grants.asked[0]].sort(), patterns('primevideo', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'letterboxd').sort(), 'only what is not allowed yet');
+  assert.ok(options.siteRows().every((r) => r.checked));
+  for (const name of S.NAMES) assert.equal(storage.areas.sync.sites[name], true, name);
+  assert.equal(scripting.scripts.size, ALL_SITES.length, 'one registration per optional address');
+  assert.equal($('allSites').disabled, true, 'nothing left for it');
+  assert.match($('status').textContent, /^All sites on\. Reload any streaming tab/);
+  // Unticking one brings the button back.
+  const tubi = options.siteRows().find((r) => r.key === 'tubi').label.querySelector('input');
+  tubi.checked = false;
+  await tubi.dispatch('change');
+  await settle();
+  assert.equal($('allSites').disabled, false);
+});
+
+test('All on refused: nothing ticked, nothing saved', async () => {
+  const { options, storage, grants } = await page({ allow: false });
+  await options.$('allSites').dispatch('click');
+  await settle();
+  assert.equal(grants.asked.length, 1);
+  assert.deepEqual(options.siteRows().filter((r) => r.checked).map((r) => r.key), ['netflix']);
+  assert.equal(storage.areas.sync.sites, undefined);
+  assert.equal(options.$('allSites').disabled, false);
+  assert.match(options.$('status').textContent, /not allowed/);
 });
 
 test('ticking Letterboxd asks for its address, stores the switch and registers; unticking gives the grant back', async () => {
@@ -274,12 +382,13 @@ test('Firefox: removing an address wider than a site\'s own keeps the grant, so 
   assert.match($('status').textContent, /removed\. Firefox keeps the access to www.amazon.com, which Prime Video uses\./);
 });
 
-test('Chrome: removing a wider address gives its grant back (a required permission cannot go)', async () => {
-  const { options, grants } = await page({ sync: { addresses: { primevideo: ['www.amazon.com'] } }, granted: ['https://www.amazon.com/*'] });
+test('Chrome: removing a wider address gives its grant back; the site\'s own grant stays', async () => {
+  const { options, grants } = await page({ sync: { addresses: { primevideo: ['www.amazon.com'] } }, granted: ['https://www.amazon.com/*', ...patterns('primevideo')] });
   const row = options.siteRows().find((r) => r.key === 'www.amazon.com');
   await row.label.querySelector('a').dispatch('click');
   await settle();
   assert.ok(!grants.set.has('https://www.amazon.com/*'));
+  for (const p of patterns('primevideo')) assert.ok(grants.set.has(p), p);
   assert.equal(options.siteRows().find((r) => r.key === 'primevideo').checked, true);
 });
 
@@ -297,24 +406,85 @@ test('an address synced from another device shows unticked as not allowed here; 
 });
 
 test('a save keeps the stored switch of a row this browser does not grant (the switches sync, the grants do not)', async () => {
-  const { options, storage } = await page({ sync: { addresses: { primevideo: ['www.amazon.de/gp/video'] }, sites: { 'www.amazon.de/gp/video': true, hulu: true } } });
+  const { options, storage } = await page({ sync: { addresses: { primevideo: ['www.amazon.de/gp/video'] }, sites: { 'www.amazon.de/gp/video': true, hulu: true, tubi: true } }, granted: patterns('hulu') });
   const hulu = options.siteRows().find((r) => r.key === 'hulu').label.querySelector('input');
   hulu.checked = false;
   await hulu.dispatch('change');
   await settle();
   assert.equal(storage.areas.sync.sites.hulu, false);
   assert.equal(storage.areas.sync.sites['www.amazon.de/gp/video'], true, 'not written as off from a browser that cannot grant it');
+  assert.equal(storage.areas.sync.sites.tubi, true, 'nor a site whose access this browser has not been asked for');
   assert.equal(storage.areas.sync.sites.letterboxd, undefined, 'never stored: stays on by default once granted');
 });
 
-test('Reset settings drops the addresses and gives back the optional grants', async () => {
-  const { options, grants, storage, scripting } = await page({ sync: { addresses: { primevideo: ['www.amazon.de/gp/video'] }, sites: { letterboxd: true } }, granted: ['https://letterboxd.com/*', 'https://www.amazon.de/gp/video/*'] });
+test('Reset settings drops the addresses and gives back the optional grants: Netflix alone is left on', async () => {
+  const { options, grants, storage, scripting } = await page({ sync: { addresses: { primevideo: ['www.amazon.de/gp/video'] }, sites: { letterboxd: true } }, granted: [...ALL_SITES, 'https://www.amazon.de/gp/video/*'] });
   await options.$('resetSettings').dispatch('click');
   await settle();
   assert.equal(storage.areas.sync.addresses, undefined);
   assert.equal(storage.areas.sync.sites, undefined);
   assert.equal(grants.set.size, 0);
   assert.deepEqual([...scripting.scripts.keys()], []);
+  assert.deepEqual(options.siteRows().filter((r) => r.checked).map((r) => r.key), ['netflix']);
   assert.deepEqual(options.siteRows().map((r) => r.key).slice(-1), ['letterboxd']);
-  assert.equal(options.siteRows().find((r) => r.key === 'letterboxd').checked, false);
+  assert.equal(options.$('allSites').disabled, false);
+});
+
+// ------------------------------------------------- the update from 1.x
+
+// Chrome withdraws the access of a site that was required and is now
+// optional; the background notes which of the user's sites that leaves
+// off, and the settings page says so once.
+async function updated({ sync = {}, granted = [], from = '1.4.3' } = {}) {
+  const storage = makeStorage({ sync });
+  const grants = makeGrants(granted);
+  const scripting = makeScripting();
+  const background = loadBackground({ storage, grants, scripting, meta: builtMeta() }); // a database, so the icon's "!" is the sites' alone
+  const badge = [];
+  background.chrome.action.setBadgeText = async ({ text }) => { badge.push(text); };
+  background.listeners.installed[0]({ reason: 'update', previousVersion: from });
+  await settle(60);
+  const open = async () => {
+    const options = loadOptions({ storage, background, grants, version: '2.0.0' });
+    await settle(100);
+    return options;
+  };
+  return { storage, grants, background, badge, open };
+}
+
+test('an update from 1.x in Chrome: the sites that went off are noted, the icon marked, the settings say so once', async () => {
+  const { storage, badge, open } = await updated({ sync: { sites: { hulu: false, tubi: true } } });
+  assert.deepEqual(storage.areas.local.sitesOff, ['primevideo', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi'], 'not Hulu, which the user had off; not Letterboxd, which was never required');
+  assert.equal(badge.at(-1), '!');
+
+  const first = await open();
+  assert.equal(first.$('status').textContent, 'Updated to version 2. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.');
+  assert.equal(storage.areas.local.sitesOff, undefined, 'said once');
+  await settle();
+  assert.equal(badge.at(-1), '', 'the mark goes with it');
+  assert.equal(first.$('allSites').disabled, false);
+
+  const second = await open();
+  assert.equal(second.$('status').textContent, '');
+});
+
+test('an update where the browser kept the access (Firefox), or from 2.x, notes nothing', async () => {
+  const kept = await updated({ granted: ALL_SITES });
+  assert.equal(kept.storage.areas.local.sitesOff, undefined);
+  assert.notEqual(kept.badge.at(-1), '!');
+  const page1 = await kept.open();
+  assert.equal(page1.$('status').textContent, '');
+  assert.deepEqual(page1.siteRows().filter((r) => !r.checked).map((r) => r.key), [], 'every site still ticked');
+
+  const later = await updated({ from: '2.0.0' });
+  assert.equal(later.storage.areas.local.sitesOff, undefined);
+});
+
+test('sites turned back on before the settings were opened: the note is dropped unsaid', async () => {
+  const { storage, grants, open } = await updated();
+  assert.equal(storage.areas.local.sitesOff.length, 7);
+  for (const p of ALL_SITES) grants.set.add(p); // allowed again elsewhere (Site access on chrome://extensions)
+  const options = await open();
+  assert.equal(options.$('status').textContent, '');
+  assert.equal(storage.areas.local.sitesOff, undefined);
 });

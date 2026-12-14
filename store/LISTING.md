@@ -68,7 +68,9 @@ eight. 121 characters.
 >
 > SITE SETTINGS
 >
-> Enable ratings only on the sites you want. The settings list every supported site, so you can turn each one on or off independently.
+> Netflix is on when you install. The other sites are off until you turn them on in settings, where your browser asks you to allow each one (All on asks once for all of them).
+>
+> The settings list every supported site, so you can turn each one on or off independently.
 >
 > You can also add another address that uses a supported site's layout, such as a streaming service's website in another country.
 >
@@ -160,10 +162,9 @@ can go back in as the Support URL once github.com answers again.
 | `alarms` | A periodic alarm checks whether the local ratings database is over a week old and, if the user left automatic refresh on, rebuilds it. |
 | `offscreen` | Building the database (downloading and parsing IMDb's dumps) takes minutes and runs in a Web Worker, which the service worker cannot host; an offscreen document hosts the worker. |
 | Host permission `https://datasets.imdbws.com/` | Downloads IMDb's public ratings data dumps to build the local database. |
-| Host permission `https://www.omdbapi.com/` | Optional fallback lookups for titles not in the local database, only when the user has entered an OMDb API key. |
-| Content scripts on `www.netflix.com`, `www.primevideo.com`, `www.amazon.com/gp/video/`, `www.hulu.com`, `www.hbomax.com` (and `play.hbomax.com`, its address until November 2026), `tv.apple.com`, `www.disneyplus.com`, `www.paramountplus.com`, `tubitv.com` | Reads the title names shown on each site's title cards, banners and previews and draws the rating badge next to them. In the US Prime Video is served from amazon.com under /gp/video/, so only that path is matched; the rest of amazon.com is never touched. Each service can be switched off on the settings panel, after which the script does nothing on that site beyond one settings read. |
+| Content script on `www.netflix.com` | Reads the title names shown on Netflix's title cards, banners and previews and draws the rating badge next to them. Netflix is the one site that is on from the moment of install. |
 | `scripting` | Registers the content script for an optional site or a user-added address while the user grants it, and removes it when the grant goes; nothing is injected anywhere else. |
-| Optional host permission `https://letterboxd.com/*` | Letterboxd is off until the user ticks it on the settings panel, which asks for this permission; the same script then reads film names on its posters and draws the badge. Unticking removes the permission. |
+| Optional host permissions `https://www.primevideo.com/*`, `https://www.amazon.com/gp/video/*`, `https://www.hulu.com/*`, `https://www.hbomax.com/*`, `https://play.hbomax.com/*`, `https://tv.apple.com/*`, `https://www.disneyplus.com/*`, `https://www.paramountplus.com/*`, `https://tubitv.com/*`, `https://letterboxd.com/*` | The other supported sites. Each is off until the user ticks it on the settings panel, which asks for that site's permission (All on asks once for all of them); the same script as on Netflix then reads the title names on its cards and draws the badge. Unticking a site removes its permission. In the US Prime Video is served from amazon.com under /gp/video/, so only that path is asked for. |
 | Optional host permission `https://*/*` | Lets the user add an address of their own under one of the known sites (a country's Amazon store, www.amazon.co.uk/gp/video; a site that moved). The extension never asks for all sites: it requests exactly the address the user typed, inside their click, and registers the content script for that address only. Removing the address removes the permission. |
 
 **Are you using remote code?** No. All code is in the package; `importScripts` loads only packaged files.
@@ -194,6 +195,15 @@ Visibility **Public**, all regions, free.
 
 ## Things the reviewer may raise
 
+- **Fewer permissions in 2.0.0.** Until 1.4.3 all eight streaming sites
+  were content-script sites and `www.omdbapi.com` a host permission, so
+  the install dialog listed twelve hosts. From 2.0.0 the only required
+  hosts are `www.netflix.com` (content script) and `datasets.imdbws.com`
+  (IMDb's data files); the other seven streaming sites moved to
+  `optional_host_permissions` beside Letterboxd and are asked for when
+  the user ticks them. The omdbapi.com permission is gone: OMDb answers
+  with `Access-Control-Allow-Origin: *`, so the lookups need none. The
+  update asks for nothing new; it only gives permissions up.
 - **Optional hosts in 1.3.0.** Letterboxd and the catch-all
   `https://*/*` are under `optional_host_permissions`, so the update
   shows no warning and disables nothing. The catch-all is requested only

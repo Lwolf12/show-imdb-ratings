@@ -34,8 +34,9 @@ is a small adapter file, so more services can be added.
    mode**, click **Load unpacked** and pick the `show-imdb-ratings` folder.)
 2. The settings open in their own small window. Click **Update now** to build the
    ratings database (next section): about 280 MB downloaded from IMDb, a
-   few minutes, with a progress bar. When it says done, open any of the
-   streaming sites. That's it. If you closed the window first: the extension's icon
+   few minutes, with a progress bar. When it says done, open Netflix,
+   or tick the other services you use under **Sites** first (step 4).
+   That's it. If you closed the window first: the extension's icon
    (a poster with a gold star) sits in Chrome's puzzle-piece menu (pin it to keep it in the
    toolbar, where it shows a yellow **!** until the database is built), and
    the sites themselves show a small "Click to set up ratings" notice in
@@ -61,11 +62,14 @@ is a small adapter file, so more services can be added.
    score Metacritic (the title's page when OMDb knows it, else that site's
    search); the rest of the badge opens IMDb. Until the key works those
    boxes are greyed out.
-4. Optional: the eight streaming services are on from the start, and the
-   extension does nothing on a site you don't visit. To stop seeing ratings
-   on one, untick it under **Sites** on the same panel; the extension then
-   stays idle there. A site marked new (Letterboxd) is off until you tick
-   it, and the browser then asks you to allow it. The row under the list
+4. Netflix is on from the start. Every other site (the seven other
+   streaming services and Letterboxd) is off until you tick it under
+   **Sites** on the same panel, and the browser then asks you to allow
+   it; **All on** ticks them all with one question. That is why
+   installing asks for so little: Chrome's install dialog names Netflix
+   and IMDb's data files and nothing else. To stop seeing ratings on a
+   site, untick it; the extension then gives its access back (Netflix:
+   stays idle there). The row under the list
    adds an address of your own, for a country's store or a site that
    moved (`www.amazon.co.uk/gp/video`, say, with Prime Video picked as the
    site whose pages it serves): the browser asks to allow that address,
@@ -193,7 +197,7 @@ rebuild learns later still wins.
 
 | File | Role |
 | --- | --- |
-| `manifest.json` | Manifest V3. One content-script entry per required site, each loading that site's adapter and then `content.js`; host permissions for datasets.imdbws.com (the dumps) and omdbapi.com; optional host permissions for the optional sites and a catch-all for addresses the user adds. |
+| `manifest.json` | Manifest V3. One content-script entry, for Netflix, the one required site, loading `sites-list.js`, the adapter and then `content.js`; one host permission, for datasets.imdbws.com (the dumps; OMDb answers any origin and needs none); optional host permissions for every other site and a catch-all for addresses the user adds. |
 | `sites-list.js` | The table of sites: adapter name, label, addresses, required or optional. Shared by the background (registrations), the settings page (the Sites list) and the tests (which check the manifest against it); also the address checks for the add row. |
 | `sites/netflix.js`, `sites/primevideo.js`, `sites/hulu.js`, `sites/hbomax.js`, `sites/appletv.js`, `sites/disneyplus.js`, `sites/paramountplus.js`, `sites/tubi.js`, `sites/letterboxd.js` | Site adapters: which elements are title cards and hover previews, how to read the title (and movie/series type where available), and where the badge goes. |
 | `content.js` | Generic: watches the page, looks up titles as cards come near the viewport, draws badges, refreshes stale ones in the background. |
@@ -251,10 +255,10 @@ optionally `typeOf(el)` (returns `movie` or `series`), `yearOf(el)` (a
 four-digit release year) and `place(host, badge)`. Add the site to the
 table in `sites-list.js` as an optional one, with its addresses, and its
 match patterns under `optional_host_permissions` in the manifest (the
-tests check the two agree). No content-script entry: the eight required
-sites keep theirs, and every site since is optional, so that an update
-never makes Chrome switch the extension off for its users to accept a new
-site. Put any site-specific badge positioning in `badge.css`. The
+tests check the two agree). No content-script entry: only Netflix has
+one, and every other site is optional, so that installing asks for
+little and an update never makes Chrome switch the extension off for its
+users to accept a new site. Put any site-specific badge positioning in `badge.css`. The
 existing adapters' header comments record what each site's markup looks
 like.
 

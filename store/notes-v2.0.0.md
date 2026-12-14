@@ -1,0 +1,9 @@
+**What's new in 2.0.0**
+
+- Chrome: installing asks for access to Netflix and IMDb's data files only. The other sites are off until you tick them under Sites in the settings; All on ticks them all with one question from the browser.
+- Chrome, updating from 1.x: every site but Netflix switches off until you tick it again. The toolbar icon shows "!" until the settings have been opened.
+- Firefox: sites you already allowed stay on.
+- No permission for omdbapi.com any more; OMDb lookups work as before.
+- Advanced: Refresh ratings can be switched off.
+
+Download the ZIP, extract it, then in Chrome open chrome://extensions, turn on Developer mode, click **Load unpacked** and pick the `show-imdb-ratings` folder. Details in the [README](https://github.com/Lwolf12/show-imdb-ratings#readme).
