@@ -288,9 +288,12 @@ this one."
   full database rebuild picks new titles up once they have 25 votes.
 - **OMDb quota.** Only cards within about one screen of the viewport are
   looked up. Every answer is stored permanently and shown immediately; hits
-  that named an IMDb ID are refreshed from the local database weekly and
-  never asked again, other hits are re-checked after 30 days and misses
-  after 3, in the background. If
+  that named an IMDb ID are refreshed from the local database whenever it
+  has been refreshed and never asked again, other hits are re-checked
+  after 30 days and misses after 3, in the background. An answer the
+  database itself gave is read from it again once the database has been
+  rebuilt or its ratings refreshed since, so a title seen before never
+  shows a rating older than the database on disk. If
   OMDb reports the daily limit, requests pause for an hour and stored
   ratings keep showing. The settings panel shows today's request count.
 - **Site markup changes.** Selectors rely on each site's stable test

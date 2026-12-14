@@ -5,7 +5,7 @@
 // (schedule) so a page with 200 cards does not fire 200 requests at once.
 // A background script; omdb.js says how they load.
 
-const HIT_REFRESH_MS = 30 * DAY_MS; // ratings barely move
+const HIT_REFRESH_MS = 30 * DAY_MS; // ratings barely move (OMDb's answers; the database's follow its refresh, see behindDatabase)
 const MISS_REFRESH_MS = 3 * DAY_MS; // new titles show up within days
 const LEARNED_REFRESH_MS = 7 * DAY_MS; // a title known by ID follows the weekly ratings pass
 const MAX_IN_FLIGHT = 4;
@@ -106,6 +106,23 @@ function isStale(entry) {
   return Date.now() - (entry.ts || 0) > window;
 }
 
+// A remembered answer the database gave (or, for a learned title, gives by
+// its ID) is as old as the database was then. Once the database has been
+// refreshed since (a rebuild, or a ratings pass), the answer is behind it
+// and is asked of the database again: shown at once, like any old answer,
+// and corrected in the background. Asking costs no request, so nothing is
+// gained by keeping the answer its 30 days, and a title seen every week
+// would otherwise show a rating up to a month behind the database on disk.
+// Not under OMDb only, where the database is not asked and asking again
+// would cost an OMDb lookup.
+async function behindDatabase(entry) {
+  if (!entry || entry.rating == null || !(entry.source === 'local' || isLearned(entry))) return false;
+  if (await omdbOnly()) return false;
+  const s = await RatingsDB.status().catch(() => null);
+  if (!s || !s.present) return false;
+  return (entry.ts || 0) < Math.max(s.builtAt || 0, s.ratingsAt || 0);
+}
+
 // The local rating for a learned entry's ID, folded into the entry; the
 // entry unchanged when the ids table lacks the ID.
 async function byLearnedId(entry) {
@@ -126,9 +143,10 @@ async function lookup(title, kind, refresh, year) {
   if (kind) broaderKeys.push(storeKey(title, null, null));
 
   const stored = (await chrome.storage.local.get(key))[key];
-  const fresh = stored && (!refresh || !isStale(stored)) && !(predatesAmbiguous(stored) && !(await omdbOnly()));
+  const old = !!stored && (isStale(stored) || (await behindDatabase(stored)));
+  const fresh = stored && (!refresh || !old) && !(predatesAmbiguous(stored) && !(await omdbOnly()));
   if (fresh && stored.rating != null) {
-    return { ...stored, stale: isStale(stored) };
+    return { ...stored, stale: old };
   }
 
   // Nothing stored, a stale entry we've been asked to refresh, or a
