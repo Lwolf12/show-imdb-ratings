@@ -122,7 +122,50 @@ const IMDBEXT_SITES = (() => {
     return null;
   }
 
-  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem };
+  // The site an address already belongs to: by one of a site's own
+  // addresses ({name}), or by one the user added ({name, address}). null
+  // when it belongs to none.
+  function siteOf(address, added) {
+    for (const n of NAMES) {
+      if (SITES[n].addresses.some((own) => covers(own, address))) return { name: n };
+    }
+    for (const n of NAMES) {
+      const a = addedTo(n, added).find((x) => covers(x, address));
+      if (a) return { name: n, address: a };
+    }
+    return null;
+  }
+
+  // The site another host is likely a version of: a site's own name under
+  // another ending (www.amazon.co.uk beside www.amazon.com, www.hulu.jp
+  // beside www.hulu.com), or the rest of a host the site has only a part
+  // of (www.amazon.com outside /gp/video). Read off the table: there is no
+  // list of names here to keep up. null when no site's name fits.
+  const bare = (host) => host.replace(/^www\./, '');
+  function likeSite(host) {
+    const h = bare(host);
+    for (const n of NAMES) {
+      for (const own of SITES[n].addresses) {
+        const name = bare(hostOf(own)).replace(/\.[a-z]+$/, ''); // "amazon", "tv.apple", "play.hbomax"
+        if (h.startsWith(name + '.')) return n;
+      }
+    }
+    return null;
+  }
+
+  // The address to offer for a page (host and path) on such a host: the
+  // host with the site's own path when the page is under that path there
+  // (www.amazon.co.uk/gp/video), else the host alone.
+  function suggest(name, page) {
+    const path = pathOf(page);
+    for (const own of SITES[name].addresses) {
+      const p = pathOf(own);
+      if (p && (path === p || path.startsWith(p + '/'))) return hostOf(page) + p;
+    }
+    return hostOf(page);
+  }
+
+  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, siteOf, likeSite, suggest };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IMDBEXT_SITES;

@@ -9,7 +9,7 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "unlimitedStorage", "alarms", "offscreen", "scripting"],
+  "permissions": ["storage", "unlimitedStorage", "alarms", "offscreen", "scripting", "activeTab"],
   "host_permissions": ["https://datasets.imdbws.com/"],
   "optional_host_permissions": [
     "https://www.amazon.com/gp/video/*",

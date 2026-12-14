@@ -313,6 +313,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // staying idle there.
 const SL = IMDBEXT_SITES;
 const siteRows = []; // [{name, box, el, list, field, plus, granted, added: [{address, granted}]}] in list order
+let here = null; // the row marked for the page the toolbar icon was clicked on (offerTab)
 let knownAddresses = {}; // the "addresses" object as last loaded (an add is checked against it before the browser is asked)
 
 const ownPatterns = (row) => SL.SITES[row.name].addresses.map(SL.patternOf);
@@ -450,6 +451,7 @@ async function loadSites() {
   const list = $('siteList');
   list.replaceChildren();
   siteRows.length = 0;
+  here = null;
   for (const row of rows) {
     list.appendChild(row.el);
     siteRows.push(row);
@@ -599,6 +601,7 @@ async function siteChanged(row) {
     row.busy = false;
     allSitesState();
   }
+  if (here === row) markHere(null);
   say(label + (box.checked ? ' on.' : ' off.') + note);
 }
 
@@ -617,6 +620,7 @@ function openField(row) {
 }
 
 function closeField(row) {
+  if (here === row) markHere(null);
   row.field.hidden = true;
   row.field.value = '';
   row.list.hidden = false;
@@ -686,6 +690,74 @@ async function removeAddress(row, address) {
   await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
   say(address + ' removed.' + (keep ? ' Firefox keeps the access to ' + SL.hostOf(address) + ', which ' + SL.SITES[row.name].label + ' uses.' : ''));
 }
+
+// The page the toolbar icon was clicked on. The background leaves its
+// address (host and path) in session storage for that one click
+// (background.js noteTab, the activeTab permission); nothing is left by a
+// click on a page that is not a website. What is done with it:
+//   - a supported site, or an added address, that is on: nothing;
+//   - one that is off: its row is marked and the line says to tick it;
+//   - an added address this browser does not allow: marked, and said;
+//   - another address of a known site (www.amazon.co.uk beside
+//     www.amazon.com): that site's row opens its field with the address
+//     in it, so Add (and the browser's question) is all that is left;
+//   - anything else: nothing, the icon just opened the settings.
+// A line already on the page (the update's) is not overwritten, only an
+// earlier one of these; and a second click, on another page, takes the
+// first one's offer away.
+let offered = ''; // the line last said here
+function markHere(row) {
+  if (here) here.el.classList.remove('here');
+  here = row;
+  if (row) row.el.classList.add('here');
+}
+
+async function offerTab() {
+  const { fromTab } = await chrome.storage.session.get('fromTab');
+  if (!fromTab) return;
+  await chrome.storage.session.remove('fromTab');
+  if (!fromTab.address || Date.now() - fromTab.at > 60000) return;
+  const page = fromTab.address;
+  const mine = () => !$('status').textContent || $('status').textContent === offered;
+  const tell = (text) => {
+    if (!mine()) return;
+    say(text);
+    offered = text;
+  };
+  if (here) {
+    const before = here;
+    markHere(null);
+    if (!before.field.hidden) closeField(before);
+    if (offered) tell('');
+  }
+  const at = SL.siteOf(page, knownAddresses);
+  if (at) {
+    const row = siteRows.find((r) => r.name === at.name);
+    const label = SL.SITES[at.name].label;
+    if (!row.box.checked) {
+      markHere(row);
+      tell(label + ' is off: tick it to see ratings on ' + SL.hostOf(page) + '.');
+    } else if (at.address && row.added.some((a) => a.address === at.address && !a.granted)) {
+      markHere(row);
+      tell(at.address + ' is not allowed in this browser: click it on the ' + label + ' row.');
+    }
+    return;
+  }
+  const name = SL.likeSite(SL.hostOf(page));
+  if (!name) return;
+  const address = SL.suggest(name, page);
+  if (SL.addProblem(name, address, knownAddresses)) return;
+  const row = siteRows.find((r) => r.name === name);
+  if (row.busy) return;
+  openField(row);
+  row.field.value = address;
+  markHere(row);
+  tell(address + ' looks like ' + SL.SITES[name].label + ': click Add to see ratings there.');
+}
+// The settings window was already open when the icon was clicked.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes.fromTab && changes.fromTab.newValue) offerTab();
+});
 
 // -------------------------------------------------------------- badges
 
@@ -1082,4 +1154,4 @@ async function showUpdateNote() {
 $('version').textContent = 'Version ' + chrome.runtime.getManifest().version;
 // The box's state from storage first, then refreshStats' lock under OMDb
 // only; the update note last, once every loader has had its say.
-Promise.all([loadSites(), loadBadges(), loadOmdb().then(refreshStats)]).then(showUpdateNote);
+Promise.all([loadSites(), loadBadges(), loadOmdb().then(refreshStats)]).then(showUpdateNote).then(offerTab);

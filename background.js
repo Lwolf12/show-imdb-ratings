@@ -44,7 +44,34 @@ const DB_CHECK_MINUTES = 360; // how often the alarm looks at what is due
 
 // ---------------------------------------------------------------- events
 
-chrome.action.onClicked.addListener(() => openSettings());
+chrome.action.onClicked.addListener((tab) => {
+  noteTab(tab).catch(() => {}).then(() => openSettings());
+});
+
+// The toolbar icon opens the settings. With the activeTab permission the
+// browser also tells this one click which page it was made on, and the
+// settings page uses that (options.js offerTab): on a supported site that
+// is off it says so, and on another address of a known site (a country's
+// store) it has the address ready to add on that site's row, so nobody
+// has to copy it. Only the page's host and path are passed, through
+// session storage, never its query; the settings page takes the note at
+// once, and an icon clicked anywhere else leaves none.
+async function noteTab(tab) {
+  let url = tab && tab.url;
+  if (!url && tab && tab.id != null && chrome.tabs && chrome.tabs.get) {
+    url = await chrome.tabs.get(tab.id).then((t) => t && t.url, () => undefined);
+  }
+  let address = null;
+  try {
+    const u = new URL(url);
+    const S = IMDBEXT_SITES;
+    if (u.protocol === 'https:') address = S.normalizeAddress(u.hostname + u.pathname) || S.normalizeAddress(u.hostname);
+  } catch (e) {
+    /* no page: a new tab, a browser page */
+  }
+  if (address) await chrome.storage.session.set({ fromTab: { address, at: Date.now() } });
+  else await chrome.storage.session.remove('fromTab');
+}
 
 // The settings open in their own small window, sized so every setting shows
 // (two columns, see options.html). Chrome's embedded options dialog was easy

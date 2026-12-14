@@ -74,6 +74,11 @@ is a small adapter file, so more services can be added.
    click **+** at the end of the site's row and paste the address
    (`www.amazon.co.uk/gp/video` on the Prime Video row, say): the browser
    asks to allow it, and it joins that row with a cross that removes it.
+   Or click the extension's toolbar icon while you are on that page: the
+   settings open with the address already in its site's row, and **Add**
+   is all that is left (the icon tells the extension which page it was
+   clicked on, that once and no other time). Clicked on a supported site
+   that is off, the icon opens the settings with that site's row marked.
    An added address is on while its site is ticked. A row with more
    addresses than fit shows them all while the mouse is in it. Changes
    apply to open tabs at once; a site just allowed needs its tab reloaded.
@@ -199,7 +204,7 @@ rebuild learns later still wins.
 
 | File | Role |
 | --- | --- |
-| `manifest.json` | Manifest V3. One content-script entry, for Netflix, the one required site, loading the adapter and then `content.js`; one host permission, for datasets.imdbws.com (the dumps; OMDb answers any origin and needs none); optional host permissions for every other site and a catch-all for addresses the user adds. |
+| `manifest.json` | Manifest V3. One content-script entry, for Netflix, the one required site, loading the adapter and then `content.js`; one host permission, for datasets.imdbws.com (the dumps; OMDb answers any origin and needs none); optional host permissions for every other site and a catch-all for addresses the user adds; `activeTab`, so that a click on the toolbar icon says which page it was made on. |
 | `sites-list.js` | The table of sites: adapter name, label, addresses, required or optional. Shared by the background (registrations), the settings page (the Sites list) and the tests (which check the manifest against it); also the checks on an address the user adds. |
 | `sites/netflix.js`, `sites/primevideo.js`, `sites/hulu.js`, `sites/hbomax.js`, `sites/appletv.js`, `sites/disneyplus.js`, `sites/paramountplus.js`, `sites/tubi.js`, `sites/letterboxd.js` | Site adapters: which elements are title cards and hover previews, how to read the title (and movie/series type where available), and where the badge goes. |
 | `content.js` | Generic: watches the page, looks up titles as cards come near the viewport, draws badges, refreshes stale ones in the background. |
