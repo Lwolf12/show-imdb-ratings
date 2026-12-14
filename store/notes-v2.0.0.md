@@ -3,6 +3,7 @@
 - Chrome: installing asks for access to Netflix and IMDb's data files only. The other sites are off until you tick them under Sites in the settings; All on ticks them all with one question from the browser.
 - Chrome, updating from 1.x: every site but Netflix switches off until you tick it again. The toolbar icon shows "!" until the settings have been opened.
 - Firefox: sites you already allowed stay on.
+- Settings: Sites is a list, each site with its addresses on its row. The + on a row adds an address, which is on while its site is ticked.
 - No permission for omdbapi.com any more; OMDb lookups work as before.
 - Advanced: Refresh ratings can be switched off.
 

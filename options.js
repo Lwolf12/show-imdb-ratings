@@ -290,64 +290,124 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // --------------------------------------------------------------- sites
 
-// Which sites the content script runs on, and where (sites-list.js). The
-// list shows every site the extension knows and every address the user
-// added under one, ticked rows first, in an order set when the page opens
-// and held while it is open; the add row under the list takes an address
-// and the site whose pages it serves.
+// Which sites the content script runs on, and where (sites-list.js). One
+// row per site, in the table's order: its tick and name, the addresses it
+// runs at (the site's own, then any the user added, each with a cross),
+// and a + that opens a short field in the row for one more address: a
+// country's store, or a site that moved.
 //
 // Stored as one object ("sites") keyed by the adapter's name, a missing
-// key meaning on, plus one key per added address (its own switch, which
-// content.js consults on its pages); the added addresses themselves are
-// in "addresses" (name -> [address]).
+// key meaning on, which content.js consults; the added addresses are in
+// "addresses" (name -> [address]) and follow their site's tick.
 //
 // Netflix, the one required site, toggles on and off. Every other site
-// is optional and, like every added address, also needs the browser's
-// permission for its address: ticking asks for it, inside the click, the
-// only time the browser allows the question; unticking an optional site
-// gives the permission back, unticking an address keeps it, so ticking
-// again is instant. All on (beside the heading) ticks every site with one
-// question for all that still need one. Firefox treats the required site
-// the same way: it lets the user withdraw a site's access on about:addons,
-// so Netflix there shows unticked while access is withdrawn, ticking asks
-// again (for the content script's own patterns: Firefox accepts exactly
-// what the manifest declares) and unticking keeps the access, the
-// extension just staying idle there.
+// is optional and, like every added address, needs the browser's
+// permission for its address: ticking asks for whatever the site still
+// lacks, inside the click, the only time the browser allows the question,
+// and unticking gives it all back. All on (beside the heading) ticks
+// every site with one question. Firefox treats Netflix the same way: it
+// lets the user withdraw a site's access on about:addons, so Netflix
+// there shows unticked while access is withdrawn, ticking asks again (for
+// the content script's own patterns: Firefox accepts exactly what the
+// manifest declares) and unticking keeps the access, the extension just
+// staying idle there.
 const SL = IMDBEXT_SITES;
-const siteRows = []; // [{key, name, address|null, box, label, hint, granted}] in list order
-let knownAddresses = {}; // the "addresses" object as last loaded (the add row checks against it before asking the browser)
+const siteRows = []; // [{name, box, el, list, field, plus, granted, added: [{address, granted}]}] in list order
+let knownAddresses = {}; // the "addresses" object as last loaded (an add is checked against it before the browser is asked)
 
-const patternsOf = (row) => (row.address ? [SL.patternOf(row.address)] : SL.SITES[row.name].addresses.map(SL.patternOf));
-// Whether the browser must grant a row's address(es) before it can be on.
-const needsGrant = (row) => !!row.address || !!SL.SITES[row.name].optional || FIREFOX;
-// Whether unticking keeps the grant.
-const keepGrant = (row) => !!row.address || (FIREFOX && !SL.SITES[row.name].optional);
-// Whether the background registers the row's content script (not the
-// manifest's own sites).
-const registered = (row) => !!row.address || !!SL.SITES[row.name].optional;
+const ownPatterns = (row) => SL.SITES[row.name].addresses.map(SL.patternOf);
+// Whether the browser must grant a site's own addresses before it can be on.
+const needsGrant = (row) => !!SL.SITES[row.name].optional || FIREFOX;
+// Whether unticking keeps the grant of the site's own addresses (Netflix:
+// Chrome cannot give a required permission back, and Firefox keeps it so
+// that ticking again is instant).
+const keepGrant = (row) => !SL.SITES[row.name].optional;
+// What a tick must still ask the browser for: the site's own addresses and
+// the added ones it does not grant yet.
+const missing = (row) => [
+  ...(needsGrant(row) && !row.granted ? ownPatterns(row) : []),
+  ...row.added.filter((a) => !a.granted).map((a) => SL.patternOf(a.address)),
+];
+const plusTitle = (row) => 'Add another address for ' + SL.SITES[row.name].label + ': a country’s store, or a site that moved';
 
-function siteHint(row) {
-  if (row.address) return '(' + SL.SITES[row.name].label + (row.granted ? '' : ', not allowed here') + ')';
-  return SL.SITES[row.name].note ? '(' + SL.SITES[row.name].note + ')' : '';
-}
-
-function siteRow(name, address) {
+function siteRow(name) {
+  const el = document.createElement('div');
+  el.className = 'siterow';
   const label = document.createElement('label');
-  label.className = address ? 'check address' : 'check';
-  // Hovering a site says where it runs; an added address, which site it
-  // was added under.
-  label.title = address ? 'Added under ' + SL.SITES[name].label : SL.SITES[name].addresses.join(', ');
+  label.className = 'check';
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.className = 'site';
-  box.dataset.key = address || name;
+  box.dataset.key = name;
   label.appendChild(box);
-  label.appendChild(document.createTextNode(' ' + (address || SL.SITES[name].label) + ' '));
-  const hint = document.createElement('span');
-  hint.className = 'hint';
-  label.appendChild(hint);
-  const row = { key: address || name, name, address: address || null, box, label, hint, granted: false };
-  if (address) {
+  label.appendChild(document.createTextNode(' ' + SL.SITES[name].label));
+  el.appendChild(label);
+  // The addresses, and in their place while one is being added, the field.
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const list = document.createElement('span');
+  list.className = 'addrs';
+  cell.appendChild(list);
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.className = 'addr';
+  field.hidden = true;
+  field.placeholder = 'Paste the address, then Enter';
+  field.spellcheck = false;
+  field.autocomplete = 'off';
+  cell.appendChild(field);
+  el.appendChild(cell);
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'plus';
+  el.appendChild(plus);
+  const row = { name, box, el, list, field, plus, granted: false, added: [] };
+  closeField(row);
+  box.addEventListener('change', () => siteChanged(row));
+  // The button keeps the field's focus, so its click finds the field as
+  // it was (a field that loses focus while empty closes).
+  plus.addEventListener('mousedown', (e) => e.preventDefault());
+  plus.addEventListener('click', () => (field.hidden ? openField(row) : addAddress(row)));
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addAddress(row);
+    else if (e.key === 'Escape') closeField(row);
+  });
+  field.addEventListener('blur', () => {
+    if (!field.value.trim()) closeField(row);
+  });
+  return row;
+}
+
+// A row's addresses: the site's own, then the added ones, each with its
+// cross. An added address this browser does not allow while its site is on
+// (added on another device; access withdrawn in the browser's own settings)
+// is marked, and a click on it asks.
+function showAddresses(row) {
+  const on = row.box.checked;
+  row.el.classList.toggle('off', !on);
+  row.list.replaceChildren();
+  const own = SL.SITES[row.name].addresses;
+  own.forEach((address, i) => {
+    const s = document.createElement('span');
+    s.className = 'own';
+    s.dataset.address = address;
+    s.textContent = address;
+    row.list.appendChild(s);
+    if (i < own.length - 1 || row.added.length) row.list.appendChild(document.createTextNode(', '));
+  });
+  for (const item of row.added) {
+    const denied = on && !item.granted;
+    const s = document.createElement('span');
+    s.className = denied ? 'added denied' : 'added';
+    s.dataset.address = item.address;
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = item.address;
+    if (denied) {
+      t.title = 'Not allowed in this browser: click to allow';
+      t.addEventListener('click', () => allowAddress(row, item));
+    }
+    s.appendChild(t);
     const x = document.createElement('a');
     x.className = 'x';
     x.href = '#';
@@ -355,63 +415,79 @@ function siteRow(name, address) {
     x.textContent = '×';
     x.addEventListener('click', (e) => {
       e.preventDefault();
-      removeAddress(row);
+      removeAddress(row, item.address);
     });
-    label.appendChild(x);
+    s.appendChild(x);
+    row.list.appendChild(s);
+    row.list.appendChild(document.createTextNode(' '));
   }
-  box.addEventListener('change', () => siteChanged(row));
-  return row;
+  markCut(row);
 }
 
-// Builds the list: the sites in the table's order, then the added
-// addresses, ticked rows first. A row's tick is its switch, and only
-// while the browser grants its address.
+// A line too long for its cell is cut with an ellipsis (options.html
+// .addrs) and shown whole while the mouse or the keyboard is in its row;
+// the class says which rows that applies to. Measured as the cut line,
+// never as the opened one.
+function markCut(row) {
+  row.list.classList.remove('cut');
+  row.list.classList.toggle('cut', row.list.scrollWidth > row.list.clientWidth);
+}
+if (typeof addEventListener === 'function') addEventListener('resize', () => siteRows.forEach(markCut));
+
+// Builds the list. A row's tick is its switch, and only while the browser
+// grants the site's own addresses.
 async function loadSites() {
   const { sites = {}, addresses = {} } = await chrome.storage.sync.get(['sites', 'addresses']);
   knownAddresses = addresses;
-  const rows = SL.NAMES.map((name) => siteRow(name, null));
-  for (const name of SL.NAMES) for (const a of SL.addedTo(name, addresses)) rows.push(siteRow(name, a));
+  const rows = SL.NAMES.map(siteRow);
   for (const row of rows) {
-    row.granted = !needsGrant(row) || (await chrome.permissions.contains({ origins: patternsOf(row) }));
-    row.box.checked = row.granted && sites[row.key] !== false;
-    row.hint.textContent = siteHint(row);
+    row.granted = !needsGrant(row) || (await chrome.permissions.contains({ origins: ownPatterns(row) }));
+    row.box.checked = row.granted && sites[row.name] !== false;
+    for (const address of SL.addedTo(row.name, addresses)) {
+      row.added.push({ address, granted: await chrome.permissions.contains({ origins: [SL.patternOf(address)] }) });
+    }
   }
-  rows.sort((a, b) => b.box.checked - a.box.checked); // stable: the table's order within each group
   const list = $('siteList');
   list.replaceChildren();
   siteRows.length = 0;
   for (const row of rows) {
-    list.appendChild(row.label);
+    list.appendChild(row.el);
     siteRows.push(row);
+    showAddresses(row); // once in the page: the cut is measured
   }
   allSitesState();
 }
 
-// All on has nothing to do once every site in the table is ticked.
+// All on has nothing to do once every site is ticked.
 function allSitesState() {
-  $('allSites').disabled = siteRows.every((row) => row.address || row.box.checked);
+  $('allSites').disabled = siteRows.every((row) => row.box.checked);
 }
 
-// All on: every site in the table ticked (added addresses keep their own
-// ticks), with one question to the browser for those it does not grant yet.
+function allowed(row) {
+  row.granted = true;
+  for (const a of row.added) a.granted = true;
+}
+
+// All on: every site ticked, with one question to the browser for all
+// that it does not grant yet.
 $('allSites').addEventListener('click', async () => {
-  const rows = siteRows.filter((row) => !row.address && !row.busy);
-  const ask = rows.filter((row) => needsGrant(row) && !row.granted);
+  const rows = siteRows.filter((row) => !row.busy);
+  const ask = rows.flatMap(missing);
   for (const row of rows) row.busy = true;
   try {
     if (ask.length) {
       // Must be the first await: the browser only asks during the click.
-      const granted = await chrome.permissions.request({ origins: ask.flatMap(patternsOf) }).catch(() => false);
+      const granted = await chrome.permissions.request({ origins: ask }).catch(() => false);
       if (!granted) {
         say('Nothing changed: access to the sites was not allowed.', 'bad');
         return;
       }
-      for (const row of ask) {
-        row.granted = true;
-        row.hint.textContent = siteHint(row);
-      }
     }
-    for (const row of rows) row.box.checked = true;
+    for (const row of rows) {
+      allowed(row);
+      row.box.checked = true;
+      showAddresses(row);
+    }
     await saveSites();
     await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
   } finally {
@@ -433,16 +509,20 @@ $('allSites').addEventListener('click', async () => {
 async function refreshGrants(added) {
   const { sites = {} } = await chrome.storage.sync.get('sites');
   for (const row of siteRows) {
-    if (!needsGrant(row) || row.busy) continue;
-    const granted = await chrome.permissions.contains({ origins: patternsOf(row) });
-    if (granted !== added) continue;
-    row.granted = granted;
-    if (added) {
-      if (sites[row.key] !== false) row.box.checked = true;
-    } else {
-      row.box.checked = false;
+    if (row.busy) continue;
+    for (const a of row.added) {
+      const granted = await chrome.permissions.contains({ origins: [SL.patternOf(a.address)] });
+      if (granted === added) a.granted = granted;
     }
-    row.hint.textContent = siteHint(row);
+    if (needsGrant(row)) {
+      const granted = await chrome.permissions.contains({ origins: ownPatterns(row) });
+      if (granted === added) {
+        row.granted = granted;
+        if (!added) row.box.checked = false;
+        else if (sites[row.name] !== false) row.box.checked = true;
+      }
+    }
+    showAddresses(row);
   }
   allSitesState();
 }
@@ -451,7 +531,7 @@ if (chrome.permissions.onAdded) {
   chrome.permissions.onRemoved.addListener(() => refreshGrants(false));
 }
 
-// A row this browser does not grant shows unticked whatever was chosen
+// A site this browser does not grant shows unticked whatever was chosen
 // elsewhere (the switches sync, the grants do not), so its stored switch
 // is kept rather than overwritten with off.
 async function saveSites() {
@@ -459,12 +539,21 @@ async function saveSites() {
   const sites = {};
   for (const row of siteRows) {
     if (needsGrant(row) && !row.granted) {
-      if (row.key in stored) sites[row.key] = stored[row.key];
+      if (row.name in stored) sites[row.name] = stored[row.name];
       continue;
     }
-    sites[row.key] = row.box.checked;
+    sites[row.name] = row.box.checked;
   }
   await chrome.storage.sync.set({ sites });
+}
+
+// Whether giving an added address's grant back would take a site's own
+// grant with it: in Firefox every host permission is a grant, and removing
+// www.amazon.com/* removes www.amazon.com/gp/video/* too, Prime Video's
+// own. Chrome removes exactly the pattern named. Such a grant is kept
+// while the site is on.
+function grantCoversOwn(address) {
+  return FIREFOX && SL.NAMES.some((n) => SL.SITES[n].addresses.some((o) => SL.covers(address, o)));
 }
 
 // Firefox toggles the box back and fires a second change while its prompt
@@ -477,30 +566,35 @@ async function siteChanged(row) {
     return;
   }
   row.want = box.checked;
-  const label = row.address || SL.SITES[row.name].label;
+  const label = SL.SITES[row.name].label;
   let note = '';
   row.busy = true;
   try {
-    if (box.checked && needsGrant(row) && !row.granted) {
+    const ask = box.checked ? missing(row) : [];
+    if (ask.length) {
       // Must be the first await: the browser only asks during the click.
-      const granted = await chrome.permissions.request({ origins: patternsOf(row) }).catch(() => false);
+      const granted = await chrome.permissions.request({ origins: ask }).catch(() => false);
       if (!granted) {
         row.want = false;
         box.checked = false;
         say(label + ' stays off: access to the site was not allowed.', 'bad');
         return;
       }
-      row.granted = true;
-      row.hint.textContent = siteHint(row);
+      allowed(row);
       note = ' Reload any ' + label + ' tab that was already open.';
     }
     box.checked = row.want; // whatever ran meanwhile
     await saveSites();
-    if (!box.checked && needsGrant(row) && !keepGrant(row)) {
-      await chrome.permissions.remove({ origins: patternsOf(row) }).catch(() => {});
-      row.granted = false;
+    if (!box.checked) {
+      // Off: the access goes back, the added addresses' with the site's own.
+      const back = row.added.filter((a) => a.granted).map((a) => SL.patternOf(a.address));
+      if (needsGrant(row) && !keepGrant(row)) back.push(...ownPatterns(row));
+      if (back.length) await chrome.permissions.remove({ origins: back }).catch(() => {});
+      for (const a of row.added) a.granted = false;
+      if (needsGrant(row) && !keepGrant(row)) row.granted = false;
     }
-    if (registered(row)) await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
+    showAddresses(row);
+    await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
   } finally {
     row.busy = false;
     allSitesState();
@@ -508,68 +602,89 @@ async function siteChanged(row) {
   say(label + (box.checked ? ' on.' : ' off.') + note);
 }
 
-// The add row: an address and the site whose pages it serves. The browser
-// is asked for the address itself (the catch-all optional permission lets
-// it be asked for any https address), inside the click, so the checks
-// before it use nothing but what the page already holds.
-for (const name of SL.NAMES) {
-  const o = document.createElement('option');
-  o.value = name;
-  o.textContent = SL.SITES[name].label;
-  $('siteAdapter').appendChild(o);
+// The + on a row: the addresses give their place to a short field for one
+// new address, and the + becomes Add. One field open at a time; Escape, or
+// leaving it empty, closes it.
+function openField(row) {
+  for (const other of siteRows) if (other !== row) closeField(other);
+  row.list.hidden = true;
+  row.field.value = '';
+  row.field.hidden = false;
+  row.plus.textContent = 'Add';
+  row.plus.title = 'The browser then asks to allow that address';
+  row.el.classList.add('adding');
+  row.field.focus();
 }
-// Prime Video is the one most people would add an address for (another
-// country's Amazon store, or www.amazon.com for the shop's own pages), so
-// it is the choice until an address says otherwise.
-$('siteAdapter').value = 'primevideo';
-$('siteAddress').addEventListener('input', () => {
-  const guess = SL.guessSite(SL.normalizeAddress($('siteAddress').value) || '');
-  if (guess) $('siteAdapter').value = guess;
-});
-$('siteAddress').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') $('siteAddBtn').click();
-});
 
-$('siteAddBtn').addEventListener('click', async () => {
-  const address = SL.normalizeAddress($('siteAddress').value);
-  const name = $('siteAdapter').value;
-  if (!address) return say('Type an address like www.amazon.co.uk/gp/video: a host, with a path if the site lives under one.', 'bad');
-  const problem = SL.addProblem(name, address, knownAddresses);
+function closeField(row) {
+  row.field.hidden = true;
+  row.field.value = '';
+  row.list.hidden = false;
+  row.plus.textContent = '+';
+  row.plus.title = plusTitle(row);
+  row.el.classList.remove('adding');
+}
+
+// Adds the address in a row's field to its site. The browser is asked for
+// the address itself (the catch-all optional permission lets it be asked
+// for any https address), inside the click or the Enter, so the checks
+// before it use nothing but what the page already holds. A site that was
+// off comes on with it: an address has no tick of its own.
+async function addAddress(row) {
+  const typed = row.field.value.trim();
+  if (!typed) return closeField(row);
+  const label = SL.SITES[row.name].label;
+  const address = SL.normalizeAddress(typed);
+  if (!address) return say('Not an address: paste one like www.amazon.co.uk/gp/video (a site, with a path if the service lives under one).', 'bad');
+  const problem = SL.addProblem(row.name, address, knownAddresses);
   if (problem) return say('Not added: ' + problem + '.', 'bad');
-  const granted = await chrome.permissions.request({ origins: [SL.patternOf(address)] }).catch(() => false);
-  if (!granted) return say('Not added: access to ' + SL.hostOf(address) + ' was not allowed.', 'bad');
-  const addresses = { ...knownAddresses, [name]: [...(knownAddresses[name] || []), address] };
-  const { sites = {} } = await chrome.storage.sync.get('sites');
-  await chrome.storage.sync.set({ addresses, sites: { ...sites, [address]: true } });
-  $('siteAddress').value = '';
-  await loadSites();
-  const row = siteRows.find((r) => r.address === address);
-  if (row && typeof row.label.scrollIntoView === 'function') row.label.scrollIntoView({ block: 'nearest' });
-  const own = SL.SITES[name].addresses.find((o) => SL.covers(address, o));
-  // Two lines at most in the status line (options.html #status).
-  say('Added ' + address + ' under ' + SL.SITES[name].label + (own ? ' (pages under ' + SL.pathOf(own) + ' keep its tick)' : '') + '. Reload any tab there.');
-});
-
-// Whether giving an added address's grant back would take a site's own
-// grant with it: in Firefox every host permission is a grant, and removing
-// www.amazon.com/* removes www.amazon.com/gp/video/* too, Prime Video's
-// own. Chrome never lets a required permission go. Such a grant is kept.
-function grantCoversOwn(address) {
-  return FIREFOX && SL.NAMES.some((n) => SL.SITES[n].addresses.some((o) => SL.covers(address, o)));
+  if (row.busy) return;
+  const wasOff = !row.box.checked;
+  row.busy = true;
+  try {
+    const granted = await chrome.permissions.request({ origins: [SL.patternOf(address), ...missing(row)] }).catch(() => false);
+    if (!granted) return say('Not added: access to ' + SL.hostOf(address) + ' was not allowed.', 'bad');
+    allowed(row);
+    row.added.push({ address, granted: true });
+    row.box.checked = true;
+    row.want = true;
+    knownAddresses = { ...knownAddresses, [row.name]: [...(knownAddresses[row.name] || []), address] };
+    await chrome.storage.sync.set({ addresses: knownAddresses });
+    await saveSites();
+    closeField(row);
+    showAddresses(row);
+    await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
+  } finally {
+    row.busy = false;
+    allSitesState();
+  }
+  say('Added ' + address + ' to ' + label + '.' + (wasOff ? ' ' + label + ' is now on.' : '') + ' Reload any tab there.');
 }
 
-// The cross on an added address: the row goes, with its switch and its grant.
-async function removeAddress(row) {
-  const { addresses = {}, sites = {} } = await chrome.storage.sync.get(['addresses', 'sites']);
-  const rest = (addresses[row.name] || []).filter((a) => a !== row.address);
+// A click on an added address this browser does not allow.
+async function allowAddress(row, item) {
+  const granted = await chrome.permissions.request({ origins: [SL.patternOf(item.address)] }).catch(() => false);
+  if (!granted) return say('Access to ' + SL.hostOf(item.address) + ' was not allowed.', 'bad');
+  item.granted = true;
+  showAddresses(row);
+  await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
+  say(item.address + ' allowed. Reload any tab there.');
+}
+
+// The cross on an added address: it goes, with its grant.
+async function removeAddress(row, address) {
+  const { addresses = {} } = await chrome.storage.sync.get('addresses');
+  const rest = (addresses[row.name] || []).filter((a) => a !== address);
   if (rest.length) addresses[row.name] = rest;
   else delete addresses[row.name];
-  delete sites[row.address];
-  await chrome.storage.sync.set({ addresses, sites });
-  const keep = grantCoversOwn(row.address);
-  if (!keep) await chrome.permissions.remove({ origins: [SL.patternOf(row.address)] }).catch(() => {});
-  await loadSites();
-  say(row.address + ' removed.' + (keep ? ' Firefox keeps the access to ' + SL.hostOf(row.address) + ', which ' + SL.SITES[row.name].label + ' uses.' : ''));
+  knownAddresses = addresses;
+  await chrome.storage.sync.set({ addresses });
+  const keep = row.box.checked && grantCoversOwn(address);
+  if (!keep) await chrome.permissions.remove({ origins: [SL.patternOf(address)] }).catch(() => {});
+  row.added = row.added.filter((a) => a.address !== address);
+  showAddresses(row);
+  await chrome.runtime.sendMessage({ type: 'sync-sites' }).catch(() => {});
+  say(address + ' removed.' + (keep ? ' Firefox keeps the access to ' + SL.hostOf(address) + ', which ' + SL.SITES[row.name].label + ' uses.' : ''));
 }
 
 // -------------------------------------------------------------- badges
@@ -881,8 +996,9 @@ $('resetSettings').addEventListener('click', async () => {
   // reset nothing optional is on, and nothing is allowed that the list
   // no longer shows.
   for (const row of siteRows) {
-    if (row.address && grantCoversOwn(row.address)) continue;
-    if (row.granted && needsGrant(row) && (row.address || !keepGrant(row))) await chrome.permissions.remove({ origins: patternsOf(row) }).catch(() => {});
+    const back = row.added.filter((a) => a.granted).map((a) => SL.patternOf(a.address));
+    if (row.granted && needsGrant(row) && !keepGrant(row)) back.push(...ownPatterns(row));
+    if (back.length) await chrome.permissions.remove({ origins: back }).catch(() => {});
   }
   await chrome.storage.sync.remove(SETTING_KEYS);
   // The languages seen on streaming pages (languages.js notePageLang)
@@ -942,7 +1058,7 @@ async function showUpdateNote() {
   const { sitesOff } = await chrome.storage.local.get('sitesOff');
   if (Array.isArray(sitesOff) && sitesOff.length) {
     if ($('status').className === 'bad') return;
-    const still = siteRows.some((row) => !row.address && sitesOff.includes(row.name) && !row.box.checked);
+    const still = siteRows.some((row) => sitesOff.includes(row.name) && !row.box.checked);
     await chrome.storage.local.remove('sitesOff');
     if (still) {
       say(SITES_OFF_NOTE);

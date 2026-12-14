@@ -98,7 +98,9 @@ chrome.runtime.onInstalled.addListener((details) => {
     // for versions that need a word (options.js UPDATE_NOTES).
     if (details.reason === 'update') {
       chrome.storage.local.set({ updateNote: { from: details.previousVersion || '', to: chrome.runtime.getManifest().version } });
-      noteSitesOff(details.previousVersion).then(updateBadge);
+      dropAddressSwitches(details.previousVersion)
+        .then(() => noteSitesOff(details.previousVersion))
+        .then(updateBadge);
     }
     maybeRefresh();
   }
@@ -122,6 +124,31 @@ updateBadge();
 // them in one question. Where the browser kept the access, nothing is
 // noted.
 const ONCE_REQUIRED = ['primevideo', 'hulu', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi'];
+
+// Until 2.0.0 an added address had a tick of its own, stored in "sites"
+// under the address. Now an address follows its site's tick, so one that
+// was switched off is dropped, with its access, rather than come back on;
+// the keys go either way.
+async function dropAddressSwitches(previousVersion) {
+  if (!(parseInt(previousVersion, 10) < 2)) return;
+  const S = IMDBEXT_SITES;
+  const { sites = {}, addresses = {} } = await chrome.storage.sync.get(['sites', 'addresses']);
+  const keys = Object.keys(sites).filter((k) => !S.SITES[k]);
+  if (!keys.length) return;
+  for (const key of keys) {
+    if (sites[key] === false) {
+      for (const name of Object.keys(addresses)) {
+        addresses[name] = (addresses[name] || []).filter((a) => a !== key);
+        if (!addresses[name].length) delete addresses[name];
+      }
+      // Firefox would take a site's own access with a wider address's.
+      const coversOwn = FIREFOX && S.NAMES.some((n) => S.SITES[n].addresses.some((o) => S.covers(key, o)));
+      if (!coversOwn) await chrome.permissions.remove({ origins: [S.patternOf(key)] }).catch(() => {});
+    }
+    delete sites[key];
+  }
+  await chrome.storage.sync.set({ sites, addresses });
+}
 
 async function noteSitesOff(previousVersion) {
   if (!(parseInt(previousVersion, 10) < 2)) return;
@@ -218,8 +245,7 @@ chrome.runtime.onStartup.addListener(() => {
 // (www.amazon.com over www.amazon.com/gp/video) excludes the site's own
 // patterns, which the site's own script covers, so no page gets the
 // content script twice. A registration outlives an update, so one whose
-// files or patterns are no longer what is wanted (2.0.0 put sites-list.js
-// ahead of the adapter) is replaced. Granting or removing access anywhere (the
+// files or patterns are no longer what is wanted is replaced. Granting or removing access anywhere (the
 // settings, or Site access on chrome://extensions) lands in
 // permissions.onAdded/onRemoved; checked again whenever the worker starts
 // and whenever the addresses change. Needs "scripting" in the manifest's

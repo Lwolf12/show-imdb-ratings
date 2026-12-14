@@ -1,10 +1,9 @@
 // The sites the extension knows, shared by the background worker (which
 // registers a content script for every optional address the browser
-// grants), the settings page (the Sites list and its add row) and the
+// grants), the settings page (the Sites list) and the
 // tests. Chrome's service worker loads it with importScripts, Firefox lists
 // it in the manifest before background.js, options.html has a script tag
-// for it, every content script has it first in its file list (content.js
-// asks it which pages are a site's own), and tests load it in a vm context.
+// for it, and tests load it in a vm context.
 //
 // Each site is keyed by its adapter's name (sites/<name>.js) and has a
 // label and its addresses: a host, optionally followed by a path
@@ -26,12 +25,12 @@
 // country store (www.amazon.co.uk/gp/video) or a site that moved: the
 // catch-all ANY_SITE under optional_host_permissions lets the browser be
 // asked for exactly that address, which is stored in sync storage as
-// addresses[name] and registered like an optional site's. Its tick in the
-// Sites list is its own (content.js: sites[address]).
+// addresses[name] and registered like an optional site's. It has no tick
+// of its own: it is on while its site is.
 
 const IMDBEXT_SITES = (() => {
-  // In the order the settings list shows them (among sites in the same
-  // state). Optional: ticked by the user, never on by itself.
+  // In the order the settings list shows them. Optional: ticked by the
+  // user, never on by itself.
   const SITES = {
     netflix: { label: 'Netflix', addresses: ['www.netflix.com'] },
     primevideo: { label: 'Prime Video', addresses: ['www.amazon.com/gp/video', 'www.primevideo.com'], optional: true },
@@ -52,9 +51,9 @@ const IMDBEXT_SITES = (() => {
   // only as the exact address the user typed, never as a whole.
   const ANY_SITE = 'https://*/*';
   const adapterFile = (name) => 'sites/' + name + '.js';
-  // A site's content script, in load order: this table, the adapter, the
-  // generic script (the manifest's entry and every registration alike).
-  const scriptFiles = (name) => ['sites-list.js', adapterFile(name), 'content.js'];
+  // A site's content script, in load order: the adapter, then the generic
+  // script (the manifest's entry and every registration alike).
+  const scriptFiles = (name) => [adapterFile(name), 'content.js'];
 
   // A hostname: labels of letters, digits and hyphens, at least one dot, a
   // TLD of letters. No wildcards: an address is one host.
@@ -123,18 +122,7 @@ const IMDBEXT_SITES = (() => {
     return null;
   }
 
-  // The site a host names, for pre-selecting the adapter: an amazon
-  // address is Prime Video, tv.apple.com is Apple TV.
-  const HOST_WORDS = {
-    netflix: /netflix/, primevideo: /amazon|primevideo/, hulu: /hulu/, hbomax: /hbo/, appletv: /apple/,
-    disneyplus: /disney/, paramountplus: /paramount|showtime/, tubi: /tubi/, letterboxd: /letterboxd/,
-  };
-  function guessSite(address) {
-    const host = hostOf(address || '');
-    return NAMES.find((n) => HOST_WORDS[n] && HOST_WORDS[n].test(host)) || null;
-  }
-
-  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, guessSite };
+  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IMDBEXT_SITES;

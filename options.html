@@ -71,24 +71,33 @@
        a row (where a scroll often lands) toggles nothing. */
     .langs label { display: inline-flex; justify-self: start; align-items: center; gap: 4px; white-space: nowrap; }
     .langs .hint { color: #777; font-size: 11px; }
-    /* The Sites list: two columns like the languages list, seven rows
-       tall whatever it holds, so the nine sites (five rows) leave room for
-       two added addresses (full-width rows) before it scrolls, and adding
-       one moves nothing below. Ticked rows first (Netflix alone on a new
-       install), ordered once when the page opens, so a tick moves nothing
-       either. The settings window
+    /* The Sites list: one row per site, in the table's order: its tick and
+       name, the addresses it runs at (the site's own in grey, then any the
+       user added, each with a cross), and a + that opens a short field in
+       the row for one more address. Every row is one line whatever it
+       holds: a line too long for its cell is cut with an ellipsis and shown
+       whole, floating over the rows below, while the mouse or the keyboard
+       is in the row (options.js markCut says which rows). So a tick, an
+       added address or the open field moves nothing. The settings window
        (background.js SETTINGS_WINDOW) is sized for this. */
-    .sites { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; height: 153px; align-content: start; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 2px 8px; margin: 2px 0 0; font-size: 13px; }
-    .sites label.check { margin: 1px 0; white-space: nowrap; }
-    .sites label.address { grid-column: 1 / -1; }
-    .sites .hint { color: #777; font-size: 11px; }
+    .sites { border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; margin: 2px 0 0; font-size: 13px; }
+    .siterow { display: grid; grid-template-columns: 96px minmax(0, 1fr) 24px; column-gap: 6px; align-items: center; height: 20px; }
+    .sites label.check { margin: 0; white-space: nowrap; }
+    .siterow .cell { position: relative; min-width: 0; height: 18px; line-height: 18px; font-size: 11.5px; color: #777; }
+    .siterow.off .cell { color: #aaa; }
+    .siterow .addrs { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .siterow .addrs[hidden] { display: none; }
+    .siterow:hover .addrs.cut, .siterow:focus-within .addrs.cut { position: absolute; left: -5px; top: -1px; z-index: 3; box-sizing: border-box; width: calc(100% + 10px); padding: 0 4px; white-space: normal; overflow: visible; background: #fff; border: 1px solid #ccc; border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+    .siterow .added .t { color: #333; }   /* the user's own: darker than the site's */
+    .siterow.off .added .t { color: #999; }
+    .siterow .denied .t { color: #a60; text-decoration: underline dotted; cursor: pointer; }
     /* The cross that removes an added address: dark enough to be seen as a
-       button, red on hover, with the row's right edge to itself. */
-    .sites .x { margin-left: auto; padding: 0 6px; color: #555; text-decoration: none; font-size: 16px; font-weight: 600; line-height: 1; }
-    .sites .x:hover { color: #c33; }
-    #siteAdd { margin: 2px 0 0; flex-wrap: nowrap; }
-    #siteAdd input, #siteAdd select, #siteAdd button { font-size: 13px; padding: 3px 8px; }
-    #siteAdd select { max-width: 40%; }
+       button, red on hover. */
+    .siterow .x { padding: 0 3px; color: #555; text-decoration: none; font-size: 14px; font-weight: 600; line-height: 1; }
+    .siterow .x:hover { color: #c33; }
+    .siterow input.addr { position: absolute; left: 0; top: -1px; box-sizing: border-box; width: 100%; height: 20px; padding: 0 5px; font-size: 12px; }
+    .siterow .plus { justify-self: end; background: none; border: 0; padding: 0 1px; font: inherit; font-size: 16px; line-height: 18px; color: #06c; cursor: pointer; }
+    .siterow.adding .plus { font-size: 12px; text-decoration: underline; }
     /* The "built N minutes ago" note Update now shows for a few seconds
        floats under the button instead of taking a place in its row, so the
        button and everything below it stay where they are. */
@@ -272,15 +281,10 @@
     <div class="col">
       <section>
         <h2>Sites
-          <span class="tip left" tabindex="0" data-tip="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded."
-                aria-label="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. To cover a country’s store or a site that moved, add its address below (www.amazon.co.uk/gp/video) and pick the site whose pages it serves; it gets a row and a tick of its own. Prime Video covers primevideo.com and amazon.com/gp/video; Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded.">i</span>
+          <span class="tip left" tabindex="0" data-tip="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. Each row lists the addresses the site is rated at. To add one, for a country’s store or a site that moved, click + on the site’s row and paste the address (www.amazon.co.uk/gp/video); the cross beside an added address removes it. Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded."
+                aria-label="Ratings show on the ticked sites. Tick a service you use; if the browser has not allowed that site yet, it asks. All on ticks every service with one question. Untick a site to stop seeing ratings there. Each row lists the addresses the site is rated at. To add one, for a country’s store or a site that moved, click + on the site’s row and paste the address (www.amazon.co.uk/gp/video); the cross beside an added address removes it. Paramount+ includes its Showtime titles. Changes apply to open tabs right away, except that a site just allowed needs its tab reloaded.">i</span>
           <span class="sumhint side">tick the ones you use · <button id="allSites" type="button" class="textbtn" title="Ticks every site; the browser asks once to allow those it has not yet">All on</button></span></h2>
         <div id="siteList" class="sites"></div>
-        <div id="siteAdd" class="row">
-          <input id="siteAddress" type="text" placeholder="Add an address: host, or host/path" spellcheck="false" autocomplete="off">
-          <select id="siteAdapter" title="The site whose pages are at that address"></select>
-          <button id="siteAddBtn" title="The browser then asks to allow that address">Add</button>
-        </div>
       </section>
 
       <section>

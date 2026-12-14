@@ -30,7 +30,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.netflix.com/*"],
-      "js": ["sites-list.js", "sites/netflix.js", "content.js"],
+      "js": ["sites/netflix.js", "content.js"],
       "css": ["badge.css"],
       "run_at": "document_idle"
     }

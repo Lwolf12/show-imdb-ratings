@@ -623,30 +623,12 @@
   }
 
   // The settings panel keeps {sites: {netflix: true, ...}} in sync storage;
-  // a site missing from it is on. An address the user added under a site
-  // (sites-list.js; "www.amazon.co.uk/gp/video") has a switch of its own
-  // in the same object, keyed by the address, which rules on its pages;
-  // the site's own switch rules on the site's own addresses (the table in
-  // sites-list.js, loaded ahead of the adapter). One read on a disabled
-  // site, then nothing.
-  const underAddress = (address) => {
-    const slash = address.indexOf('/');
-    const host = slash < 0 ? address : address.slice(0, slash);
-    const path = slash < 0 ? '' : address.slice(slash);
-    return host === location.hostname && (!path || location.pathname === path || location.pathname.startsWith(path + '/'));
-  };
-  const ownPage = () => {
-    const own = typeof IMDBEXT_SITES !== 'undefined' && IMDBEXT_SITES.SITES[site.name];
-    return !!own && own.addresses.some(underAddress);
-  };
+  // a site missing from it is on. The switch rules wherever the site's
+  // adapter runs: on the site's own addresses and on any the user added
+  // to it (sites-list.js; "www.amazon.co.uk/gp/video"). One read on a
+  // disabled site, then nothing.
   function enabled(sites) {
-    if (!sites) return true;
-    if (!ownPage()) {
-      // The longest added address covering this page has the say.
-      const key = Object.keys(sites).filter((k) => k.includes('.') && underAddress(k)).sort((a, b) => b.length - a.length)[0];
-      if (key) return sites[key] !== false;
-    }
-    return sites[site.name] !== false;
+    return !sites || sites[site.name] !== false;
   }
 
   // Badge settings: cardBadges 'always' | 'hover' | 'off', hideNA drops the

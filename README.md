@@ -69,12 +69,14 @@ is a small adapter file, so more services can be added.
    installing asks for so little: Chrome's install dialog names Netflix
    and IMDb's data files and nothing else. To stop seeing ratings on a
    site, untick it; the extension then gives its access back (Netflix:
-   stays idle there). The row under the list
-   adds an address of your own, for a country's store or a site that
-   moved (`www.amazon.co.uk/gp/video`, say, with Prime Video picked as the
-   site whose pages it serves): the browser asks to allow that address,
-   and it gets a row and a tick of its own. Changes apply to open tabs at
-   once; a site just allowed needs its tab reloaded.
+   stays idle there). Each row lists the addresses its site is rated at.
+   To add one of your own, for a country's store or a site that moved,
+   click **+** at the end of the site's row and paste the address
+   (`www.amazon.co.uk/gp/video` on the Prime Video row, say): the browser
+   asks to allow it, and it joins that row with a cross that removes it.
+   An added address is on while its site is ticked. A row with more
+   addresses than fit shows them all while the mouse is in it. Changes
+   apply to open tabs at once; a site just allowed needs its tab reloaded.
 5. Optional: under **Badges on title cards**, show card badges always,
    only when the mouse is over a card, or not at all (previews, banners
    and title pages keep their rating either way); show the grey "n/a"
@@ -197,8 +199,8 @@ rebuild learns later still wins.
 
 | File | Role |
 | --- | --- |
-| `manifest.json` | Manifest V3. One content-script entry, for Netflix, the one required site, loading `sites-list.js`, the adapter and then `content.js`; one host permission, for datasets.imdbws.com (the dumps; OMDb answers any origin and needs none); optional host permissions for every other site and a catch-all for addresses the user adds. |
-| `sites-list.js` | The table of sites: adapter name, label, addresses, required or optional. Shared by the background (registrations), the settings page (the Sites list) and the tests (which check the manifest against it); also the address checks for the add row. |
+| `manifest.json` | Manifest V3. One content-script entry, for Netflix, the one required site, loading the adapter and then `content.js`; one host permission, for datasets.imdbws.com (the dumps; OMDb answers any origin and needs none); optional host permissions for every other site and a catch-all for addresses the user adds. |
+| `sites-list.js` | The table of sites: adapter name, label, addresses, required or optional. Shared by the background (registrations), the settings page (the Sites list) and the tests (which check the manifest against it); also the checks on an address the user adds. |
 | `sites/netflix.js`, `sites/primevideo.js`, `sites/hulu.js`, `sites/hbomax.js`, `sites/appletv.js`, `sites/disneyplus.js`, `sites/paramountplus.js`, `sites/tubi.js`, `sites/letterboxd.js` | Site adapters: which elements are title cards and hover previews, how to read the title (and movie/series type where available), and where the badge goes. |
 | `content.js` | Generic: watches the page, looks up titles as cards come near the viewport, draws badges, refreshes stale ones in the background. |
 | `background.js` | The background's shell (a service worker; an event page in Firefox, see below): the event listeners, the message router for the content scripts and the settings page, the settings window, the status report, and the content-script registrations for optional sites and added addresses while the browser grants them. |

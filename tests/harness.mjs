@@ -206,7 +206,7 @@ function makeDocument() {
         contains(c) { return classes(e).has(c); },
       },
       addEventListener(type, fn) { (e.listeners[type] ||= []).push(fn); },
-      async dispatch(type) { for (const fn of e.listeners[type] || []) await fn({ preventDefault() {}, key: '' }); },
+      async dispatch(type, init = {}) { for (const fn of e.listeners[type] || []) await fn({ preventDefault() {}, key: '', ...init }); },
       appendChild(c) {
         if (c.parentElement) {
           const p = c.parentElement;
@@ -233,7 +233,7 @@ function makeDocument() {
     documentElement,
     getElementById(id) {
       if (!byId.has(id)) {
-        const e = el(id === 'langList' || id === 'siteList' ? 'div' : id === 'siteAdapter' ? 'select' : id === 'siteAddBtn' ? 'button' : 'input');
+        const e = el(id === 'langList' || id === 'siteList' ? 'div' : id === 'allSites' ? 'button' : 'input');
         e.id = id;
         e.parentElement = el('label');
         byId.set(id, e);
@@ -273,7 +273,17 @@ export function loadOptions({ storage, background, version = '0.0.0', grants = n
   // The language list's row for a code, once renderLanguages has built it.
   const langRow = (code) => $('langList').querySelectorAll('input').find((i) => i.value === code) || null;
   const ticked = () => $('langList').querySelectorAll('input:checked').map((i) => i.value);
-  // The Sites list's rows: [{key, checked, hint}] in list order.
-  const siteRows = () => $('siteList').children.map((label) => ({ key: label.querySelector('input').dataset.key, checked: label.querySelector('input').checked, hint: label.querySelector('span').textContent, label }));
+  // The Sites list's rows in list order: the site's name, its tick, the
+  // addresses shown (own and added), the added ones with their state, and
+  // the row's controls.
+  const siteRows = () => $('siteList').children.map((el) => {
+    const box = el.querySelector('input.site');
+    return {
+      key: box.dataset.key, checked: box.checked, box, el,
+      addresses: [...el.querySelectorAll('span.own'), ...el.querySelectorAll('span.added')].map((s) => s.dataset.address),
+      added: el.querySelectorAll('span.added').map((s) => ({ address: s.dataset.address, denied: s.classList.contains('denied'), text: s.querySelector('span.t'), x: s.querySelector('a.x') })),
+      plus: el.querySelector('button.plus'), field: el.querySelector('input.addr'), list: el.querySelector('span.addrs'),
+    };
+  });
   return { ctx, document, $, langRow, ticked, siteRows, call: (expr) => vm.runInContext(expr, ctx) };
 }
