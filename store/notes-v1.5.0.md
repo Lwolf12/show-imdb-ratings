@@ -5,6 +5,6 @@
 - Firefox: sites you already allowed stay on.
 - Settings: Sites is a list, each site with its addresses on its row. The + on a row adds an address, which is on while its site is ticked.
 - No permission for omdbapi.com any more; OMDb lookups work as before.
-- Advanced: Refresh ratings can be switched off.
+- Advanced: the Refresh ratings list has a new choice, off. Ratings are then updated only by the weekly rebuild or the Update ratings only button.
 
 Download the ZIP, extract it, then in Chrome open chrome://extensions, turn on Developer mode, click **Load unpacked** and pick the `show-imdb-ratings` folder. Details in the [README](https://github.com/Lwolf12/show-imdb-ratings#readme).
