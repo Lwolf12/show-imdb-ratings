@@ -146,7 +146,7 @@ sites); 1280×800 PNG.
 > "websiteContent" data-collection permission, which the settings page
 > requests when OMDb is turned on.
 >
-> Since 2.0.0 only Netflix has a content script in the manifest. The
+> Since 1.5.0 only Netflix has a content script in the manifest. The
 > other seven streaming sites are host permissions like Letterboxd:
 > background.js registers each one's content script with
 > scripting.registerContentScripts while Firefox allows its host, and a

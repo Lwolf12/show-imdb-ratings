@@ -13,7 +13,7 @@
 // - host permissions: Firefox treats every host permission as optional
 //   (granted when the extension asks, revocable on about:addons), so the
 //   Chrome manifest's optional_host_permissions join host_permissions
-//   here: every site but Netflix (optional in Chrome since 2.0.0, so
+//   here: every site but Netflix (optional in Chrome since 1.5.0, so
 //   that its install dialog names Netflix and the IMDb files alone), and
 //   the catch-all https://*/*, which is what lets the user add an address
 //   of their own (sites-list.js), asked for one address at a time. A site

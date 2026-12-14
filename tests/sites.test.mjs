@@ -1,8 +1,8 @@
 // The sites table (sites-list.js, 1.3.0; every site but Netflix optional
-// since 2.0.0): that the manifest agrees with it, the address checks, the
+// since 1.5.0): that the manifest agrees with it, the address checks, the
 // background's registrations for optional sites and added addresses, the
 // settings page's Sites list (one row per site, its addresses beside it,
-// a + to add one, All on) and what an update from 1.x is told.
+// a + to add one, All on) and what an update from 1.4 is told.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
@@ -38,7 +38,7 @@ test('the manifest agrees with the table: required sites as content scripts, opt
 });
 
 // What Chrome's install dialog is made from: the required hosts and the
-// content scripts' hosts. 2.0.0 leaves two, which Chrome names in one
+// content scripts' hosts. 1.5.0 leaves two, which Chrome names in one
 // sentence; four or more become a scrolling list.
 test('the install asks for Netflix and the IMDb files, nothing else', () => {
   assert.deepEqual(S.REQUIRED, ['netflix']);
@@ -484,7 +484,7 @@ test('Reset settings drops the addresses and gives back the optional grants: Net
   assert.equal($('allSites').disabled, false);
 });
 
-// ------------------------------------------------- the update from 1.x
+// ------------------------------------------------- the update from 1.4
 
 // Chrome withdraws the access of a site that was required and is now
 // optional; the background notes which of the user's sites that leaves
@@ -499,20 +499,20 @@ async function updated({ sync = {}, granted = [], from = '1.4.3' } = {}) {
   background.listeners.installed[0]({ reason: 'update', previousVersion: from });
   await settle(60);
   const open = async () => {
-    const options = loadOptions({ storage, background, grants, version: '2.0.0' });
+    const options = loadOptions({ storage, background, grants, version: '1.5.0' });
     await settle(100);
     return options;
   };
   return { storage, grants, scripting, background, badge, open };
 }
 
-test('an update from 1.x in Chrome: the sites that went off are noted, the icon marked, the settings say so once', async () => {
+test('an update from 1.4 in Chrome: the sites that went off are noted, the icon marked, the settings say so once', async () => {
   const { storage, badge, open } = await updated({ sync: { sites: { hulu: false, tubi: true } } });
   assert.deepEqual(storage.areas.local.sitesOff, ['primevideo', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi'], 'not Hulu, which the user had off; not Letterboxd, which was never required');
   assert.equal(badge.at(-1), '!');
 
   const first = await open();
-  assert.equal(first.$('status').textContent, 'Updated to version 2. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.');
+  assert.equal(first.$('status').textContent, 'Updated to version 1.5. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.');
   assert.equal(storage.areas.local.sitesOff, undefined, 'said once');
   await settle();
   assert.equal(badge.at(-1), '', 'the mark goes with it');
@@ -522,7 +522,7 @@ test('an update from 1.x in Chrome: the sites that went off are noted, the icon 
   assert.equal(second.$('status').textContent, '');
 });
 
-test('an update where the browser kept the access (Firefox), or from 2.x, notes nothing', async () => {
+test('an update where the browser kept the access (Firefox), or from 1.5 on, notes nothing', async () => {
   const kept = await updated({ granted: ALL_SITES });
   assert.equal(kept.storage.areas.local.sitesOff, undefined);
   assert.notEqual(kept.badge.at(-1), '!');
@@ -530,7 +530,7 @@ test('an update where the browser kept the access (Firefox), or from 2.x, notes 
   assert.equal(page1.$('status').textContent, '');
   assert.deepEqual(page1.siteRows().filter((r) => !r.checked).map((r) => r.key), [], 'every site still ticked');
 
-  const later = await updated({ from: '2.0.0' });
+  const later = await updated({ from: '1.5.0' });
   assert.equal(later.storage.areas.local.sitesOff, undefined);
 });
 
@@ -543,8 +543,8 @@ test('sites turned back on before the settings were opened: the note is dropped 
   assert.equal(storage.areas.local.sitesOff, undefined);
 });
 
-test('an update from 1.x: an added address that was switched off is dropped with its access; one that was on stays, without a switch', async () => {
-  // Until 2.0.0 an added address had its own tick, stored under the
+test('an update from 1.4: an added address that was switched off is dropped with its access; one that was on stays, without a switch', async () => {
+  // Until 1.5.0 an added address had its own tick, stored under the
   // address. Now it follows its site's.
   const uk = 'https://www.amazon.co.uk/gp/video/*';
   const de = 'https://www.amazon.de/gp/video/*';
@@ -557,4 +557,15 @@ test('an update from 1.x: an added address that was switched off is dropped with
   assert.ok(grants.set.has(uk));
   assert.ok(!grants.set.has(de), 'its access given back');
   assert.deepEqual([...scripting.scripts.keys()], ['primevideo@www.amazon.co.uk/gp/video']);
+});
+
+test('the update is told apart by the version it came from: anything older than 1.5, nothing from 1.5 on', async () => {
+  for (const from of ['1.4.3', '1.3.0', '1.2.2', '0.9.0']) {
+    const { storage } = await updated({ from });
+    assert.equal(storage.areas.local.sitesOff?.length, 7, from);
+  }
+  for (const from of ['1.5.0', '1.5.1', '1.10.0', '2.0.0', '']) {
+    const { storage } = await updated({ from });
+    assert.equal(storage.areas.local.sitesOff, undefined, String(from));
+  }
 });

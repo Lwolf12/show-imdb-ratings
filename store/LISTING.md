@@ -195,9 +195,9 @@ Visibility **Public**, all regions, free.
 
 ## Things the reviewer may raise
 
-- **Fewer permissions in 2.0.0.** Until 1.4.3 all eight streaming sites
+- **Fewer permissions in 1.5.0.** Until 1.4.3 all eight streaming sites
   were content-script sites and `www.omdbapi.com` a host permission, so
-  the install dialog listed twelve hosts. From 2.0.0 the only required
+  the install dialog listed twelve hosts. From 1.5.0 the only required
   hosts are `www.netflix.com` (content script) and `datasets.imdbws.com`
   (IMDb's data files); the other seven streaming sites moved to
   `optional_host_permissions` beside Letterboxd and are asked for when

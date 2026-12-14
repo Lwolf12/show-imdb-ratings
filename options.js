@@ -1049,10 +1049,10 @@ function updateNoteText(from, to) {
   return key ? UPDATE_NOTES[key].replace(/^Updated to [\d.]+\./, 'Updated to ' + to + '.') : '';
 }
 
-// The update to 2.0.0 comes first: the sites it left off (background.js
+// The update to 1.5.0 comes first: the sites it left off (background.js
 // noteSitesOff), said once; the version's own line then waits for the
 // next open. Sites ticked again meanwhile need no word.
-const SITES_OFF_NOTE = 'Updated to version 2. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.';
+const SITES_OFF_NOTE = 'Updated to version 1.5. Every site but Netflix is now off until ticked: tick yours under Sites, or click All on.';
 
 async function showUpdateNote() {
   const { sitesOff } = await chrome.storage.local.get('sitesOff');

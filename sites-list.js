@@ -14,7 +14,7 @@
 // manifest with these same addresses as match patterns (tests/sites.test.mjs
 // checks they agree), so it works from the moment of install and is the
 // one streaming site the browser's install dialog names. Every other site
-// is optional (since 2.0.0; Letterboxd since 1.3.0): its patterns sit
+// is optional (since 1.5.0; Letterboxd since 1.3.0): its patterns sit
 // under optional_host_permissions, the browser asks for them only when
 // the user ticks the site, and the background registers its content
 // script while access is granted. An update can therefore add a site

@@ -109,13 +109,13 @@ chrome.runtime.onInstalled.addListener((details) => {
 // A "!" on the toolbar icon while setup is needed (no database and no
 // working OMDb key, the same test as the pages' notice), so a user who closed
 // the panel still sees that it isn't finished. OMDb-only users get no "!".
-// Also while the update to 2.0.0 has left sites off that the settings
+// Also while the update to 1.5.0 has left sites off that the settings
 // page has not yet told the user about (noteSitesOff).
 updateBadge();
 
-// 2.0.0 made every site but Netflix optional, so that the browser's
+// 1.5.0 made every site but Netflix optional, so that the browser's
 // install dialog names Netflix and the IMDb files instead of a dozen
-// sites. For someone updating from 1.x, Chrome then withdraws the access
+// sites. For someone updating from 1.4 or older, Chrome then withdraws the access
 // those seven sites had (a required permission that becomes optional is
 // not carried over), and their ratings stop until each is ticked again.
 // The sites that were on and are no longer granted are noted here, once,
@@ -124,13 +124,18 @@ updateBadge();
 // them in one question. Where the browser kept the access, nothing is
 // noted.
 const ONCE_REQUIRED = ['primevideo', 'hulu', 'hbomax', 'appletv', 'disneyplus', 'paramountplus', 'tubi'];
+// Whether a version (onInstalled's previousVersion) is older than 1.5.
+const before15 = (version) => {
+  const m = /^(\d+)\.(\d+)/.exec(version || '');
+  return !!m && (+m[1] < 1 || (+m[1] === 1 && +m[2] < 5));
+};
 
-// Until 2.0.0 an added address had a tick of its own, stored in "sites"
+// Until 1.5.0 an added address had a tick of its own, stored in "sites"
 // under the address. Now an address follows its site's tick, so one that
 // was switched off is dropped, with its access, rather than come back on;
 // the keys go either way.
 async function dropAddressSwitches(previousVersion) {
-  if (!(parseInt(previousVersion, 10) < 2)) return;
+  if (!before15(previousVersion)) return;
   const S = IMDBEXT_SITES;
   const { sites = {}, addresses = {} } = await chrome.storage.sync.get(['sites', 'addresses']);
   const keys = Object.keys(sites).filter((k) => !S.SITES[k]);
@@ -151,7 +156,7 @@ async function dropAddressSwitches(previousVersion) {
 }
 
 async function noteSitesOff(previousVersion) {
-  if (!(parseInt(previousVersion, 10) < 2)) return;
+  if (!before15(previousVersion)) return;
   const S = IMDBEXT_SITES;
   const { sites = {} } = await chrome.storage.sync.get('sites');
   const off = [];
@@ -176,7 +181,7 @@ async function updateBadge() {
   await chrome.action.setTitle({
     title: building ? 'IMDb Ratings: building the database, ' + pct
       : needed ? 'IMDb Ratings: click to build the ratings database'
-      : sites ? 'IMDb Ratings: sites other than Netflix are off since version 2; click to turn yours on'
+      : sites ? 'IMDb Ratings: sites other than Netflix are off since version 1.5; click to turn yours on'
       : 'IMDb Ratings: settings',
   });
 }
