@@ -78,7 +78,12 @@ test('addProblem: shipped addresses are refused, wider is allowed, overlaps with
   assert.match(S.addProblem('netflix', 'www.netflix.com', {}), /already part of Netflix/);
   const added = { primevideo: ['www.amazon.co.uk/gp/video'] };
   assert.match(S.addProblem('primevideo', 'www.amazon.co.uk/gp/video', added), /already added/);
-  assert.match(S.addProblem('primevideo', 'www.amazon.co.uk', added), /overlaps www.amazon.co.uk\/gp\/video/);
+  assert.equal(S.addProblem('primevideo', 'www.amazon.co.uk', added), null, 'wider than one added under the same site: it takes its place');
+  assert.deepEqual([...S.replaces('primevideo', 'www.amazon.co.uk', added)], ['www.amazon.co.uk/gp/video']);
+  assert.deepEqual([...S.replaces('primevideo', 'www.amazon.de', added)], []);
+  assert.match(S.addProblem('hulu', 'www.amazon.co.uk', added), /overlaps www.amazon.co.uk\/gp\/video/, 'wider, but under another site');
+  assert.match(S.addProblem('primevideo', 'www.amazon.co.uk/gp/video/detail', added), /already covered by www.amazon.co.uk\/gp\/video/);
+  assert.match(S.addProblem('primevideo', 'www.amazon.fr/gp/video', { primevideo: ['www.amazon.fr'] }), /already covered by www.amazon.fr/);
   assert.match(S.addProblem('hulu', 'www.amazon.co.uk/gp/video/x', added), /overlaps/, 'under another site too');
   assert.equal(S.addProblem('primevideo', 'www.amazon.de/gp/video', added), null);
 });

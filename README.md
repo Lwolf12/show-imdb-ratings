@@ -79,6 +79,8 @@ is a small adapter file, so more services can be added.
    is all that is left (the icon tells the extension which page it was
    clicked on, that once and no other time). Clicked on a supported site
    that is off, the icon opens the settings with that site's row marked.
+   An address that contains one you added earlier (`www.amazon.de` after
+   `www.amazon.de/gp/video`) takes that one's place.
    An added address is on while its site is ticked. A row with more
    addresses than fit shows them all while the mouse is in it. Changes
    apply to open tabs at once; a site just allowed needs its tab reloaded.

@@ -644,15 +644,22 @@ async function addAddress(row) {
   if (problem) return say('Not added: ' + problem + '.', 'bad');
   if (row.busy) return;
   const wasOff = !row.box.checked;
+  // A wider address takes the place of the ones it covers: those are not
+  // asked for (the new one's access is theirs too) and leave the row.
+  const gone = SL.replaces(row.name, address, knownAddresses);
+  const covered = gone.map(SL.patternOf);
   row.busy = true;
   try {
-    const granted = await chrome.permissions.request({ origins: [SL.patternOf(address), ...missing(row)] }).catch(() => false);
+    const granted = await chrome.permissions.request({ origins: [SL.patternOf(address), ...missing(row).filter((p) => !covered.includes(p))] }).catch(() => false);
     if (!granted) return say('Not added: access to ' + SL.hostOf(address) + ' was not allowed.', 'bad');
     allowed(row);
+    // Access the replaced ones had is not given back: it is the new
+    // address's too (Chrome keeps one grant per host, whatever the path).
+    row.added = row.added.filter((a) => !gone.includes(a.address));
     row.added.push({ address, granted: true });
     row.box.checked = true;
     row.want = true;
-    knownAddresses = { ...knownAddresses, [row.name]: [...(knownAddresses[row.name] || []), address] };
+    knownAddresses = { ...knownAddresses, [row.name]: [...(knownAddresses[row.name] || []).filter((a) => !gone.includes(a)), address] };
     await chrome.storage.sync.set({ addresses: knownAddresses });
     await saveSites();
     closeField(row);
@@ -662,7 +669,7 @@ async function addAddress(row) {
     row.busy = false;
     allSitesState();
   }
-  say('Added ' + address + ' to ' + label + '.' + (wasOff ? ' ' + label + ' is now on.' : '') + ' Reload any tab there.');
+  say('Added ' + address + ' to ' + label + (gone.length ? ', in place of ' + gone.join(', ') : '') + '.' + (wasOff ? ' ' + label + ' is now on.' : '') + ' Reload any tab there.');
 }
 
 // A click on an added address this browser does not allow.

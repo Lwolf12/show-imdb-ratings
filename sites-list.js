@@ -106,7 +106,10 @@ const IMDBEXT_SITES = (() => {
   // it is a shipped address of some site, or under one, or overlaps one
   // the user already added. Wider than a site's own address is allowed
   // (www.amazon.com for the purchase pages outside /gp/video); the
-  // registration then excludes the site's own patterns.
+  // registration then excludes the site's own patterns. Wider than an
+  // address already added under the same site is allowed too: it takes
+  // that one's place (replaces), so www.amazon.de can follow
+  // www.amazon.de/gp/video without the user removing anything first.
   function addProblem(name, address, added) {
     for (const n of NAMES) {
       for (const own of SITES[n].addresses) {
@@ -116,10 +119,18 @@ const IMDBEXT_SITES = (() => {
     }
     for (const n of NAMES) {
       for (const a of addedTo(n, added)) {
-        if (overlap(a, address)) return a === address ? 'already added' : 'overlaps ' + a + ', which is already added';
+        if (!overlap(a, address)) continue;
+        if (a === address) return 'already added';
+        if (n === name && covers(address, a)) continue; // wider: takes its place
+        return n === name ? 'already covered by ' + a + ', which is added' : 'overlaps ' + a + ', which is already added';
       }
     }
     return null;
+  }
+
+  // The added addresses of a site that a new, wider one takes the place of.
+  function replaces(name, address, added) {
+    return addedTo(name, added).filter((a) => a !== address && covers(address, a));
   }
 
   // The site an address already belongs to: by one of a site's own
@@ -165,7 +176,7 @@ const IMDBEXT_SITES = (() => {
     return hostOf(page);
   }
 
-  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, siteOf, likeSite, suggest };
+  return { SITES, NAMES, REQUIRED, OPTIONAL, ANY_SITE, adapterFile, scriptFiles, normalizeAddress, patternOf, hostOf, pathOf, scriptId, covers, overlap, addedTo, addProblem, replaces, siteOf, likeSite, suggest };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IMDBEXT_SITES;

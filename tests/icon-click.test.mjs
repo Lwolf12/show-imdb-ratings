@@ -171,8 +171,31 @@ test('on an added address this browser does not allow: marked, and the line says
   assert.equal($('status').textContent, 'www.amazon.de/gp/video is not allowed in this browser: click it on the Prime Video row.');
 });
 
-test('an address that overlaps one already added is not offered again', async () => {
-  const { options, marked, $ } = await clickedOn('https://www.amazon.co.uk/dp/B0ABC', {
+test('on a page outside an address already added: the whole site is offered, and Add puts it in the other\'s place', async () => {
+  const { storage, grants, scripting, row, marked, $ } = await clickedOn('https://www.amazon.co.uk/dp/B0ABC', {
+    sync: { addresses: { primevideo: ['www.amazon.co.uk/gp/video', 'www.amazon.de/gp/video'] } },
+    granted: [...patterns('primevideo'), 'https://www.amazon.co.uk/gp/video/*', 'https://www.amazon.de/gp/video/*'],
+  });
+  const prime = row('primevideo');
+  assert.deepEqual(marked(), ['primevideo']);
+  assert.equal(prime.field.value, 'www.amazon.co.uk');
+  assert.equal($('status').textContent, 'www.amazon.co.uk looks like Prime Video: click Add to see ratings there.');
+  assert.ok(scripting.scripts.has('primevideo@www.amazon.co.uk/gp/video'));
+
+  await prime.plus.dispatch('click');
+  await settle();
+  assert.deepEqual(grants.asked, [['https://www.amazon.co.uk/*']]);
+  assert.deepEqual(storage.areas.sync.addresses, { primevideo: ['www.amazon.de/gp/video', 'www.amazon.co.uk'] });
+  assert.deepEqual(row('primevideo').added.map((a) => a.address), ['www.amazon.de/gp/video', 'www.amazon.co.uk']);
+  assert.ok(scripting.scripts.has('primevideo@www.amazon.co.uk'));
+  assert.ok(!scripting.scripts.has('primevideo@www.amazon.co.uk/gp/video'), 'the narrower registration goes');
+  assert.ok(scripting.scripts.has('primevideo@www.amazon.de/gp/video'), 'another country\'s stays');
+  assert.ok(grants.set.has('https://www.amazon.co.uk/gp/video/*'), 'no access is given back');
+  assert.equal($('status').textContent, 'Added www.amazon.co.uk to Prime Video, in place of www.amazon.co.uk/gp/video. Reload any tab there.');
+});
+
+test('on a page inside an address already added and on: nothing is offered', async () => {
+  const { options, marked, $ } = await clickedOn('https://www.amazon.co.uk/gp/video/detail/B0ABC', {
     sync: { addresses: { primevideo: ['www.amazon.co.uk/gp/video'] } },
     granted: [...patterns('primevideo'), 'https://www.amazon.co.uk/gp/video/*'],
   });
@@ -274,4 +297,18 @@ test('two clicks in a row on the icon open one settings window, not two', async 
   bg.listeners.clicked[0]({ id: 7, url: 'https://www.netflix.com/browse' });
   await settle(120);
   assert.equal(made, 2);
+});
+
+test('a wider address typed on a site that is off: the one it replaces is not asked for', async () => {
+  const { storage, grants, row, $ } = await clickedOn('https://www.example.com/', {
+    sync: { addresses: { primevideo: ['www.amazon.de/gp/video', 'www.amazon.co.uk/gp/video'] } },
+  });
+  const prime = row('primevideo');
+  await prime.plus.dispatch('click'); // the + opens the field
+  row('primevideo').field.value = 'www.amazon.de';
+  await row('primevideo').plus.dispatch('click'); // Add
+  await settle();
+  assert.deepEqual(grants.asked, [['https://www.amazon.de/*', ...patterns('primevideo'), 'https://www.amazon.co.uk/gp/video/*']]);
+  assert.deepEqual(storage.areas.sync.addresses, { primevideo: ['www.amazon.co.uk/gp/video', 'www.amazon.de'] });
+  assert.equal($('status').textContent, 'Added www.amazon.de to Prime Video, in place of www.amazon.de/gp/video. Prime Video is now on. Reload any tab there.');
 });
