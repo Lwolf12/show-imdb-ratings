@@ -709,7 +709,11 @@ let offered = ''; // the line last said here
 function markHere(row) {
   if (here) here.el.classList.remove('here');
   here = row;
-  if (row) row.el.classList.add('here');
+  if (row) return row.el.classList.add('here');
+  // The offer is gone (its field closed, its site ticked, another click):
+  // so is its line, unless something else has been said since.
+  if (offered && $('status').textContent === offered) say('');
+  offered = '';
 }
 
 async function offerTab() {
@@ -728,7 +732,6 @@ async function offerTab() {
     const before = here;
     markHere(null);
     if (!before.field.hidden) closeField(before);
-    if (offered) tell('');
   }
   const at = SL.siteOf(page, knownAddresses);
   if (at) {

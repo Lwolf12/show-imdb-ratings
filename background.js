@@ -79,7 +79,15 @@ async function noteTab(tab) {
 // already open is brought to the front instead of opening a second one.
 const SETTINGS_WINDOW = { width: 960, height: 820 }; // fits both columns (options.html max-width) with the seven-row Sites list, the languages list open and Advanced open
 
-async function openSettings() {
+// One at a time: two clicks in a row (a double click on the icon) would
+// both find no window and open one each.
+let opening = Promise.resolve();
+function openSettings() {
+  opening = opening.then(openSettingsNow, openSettingsNow);
+  return opening;
+}
+
+async function openSettingsNow() {
   const { settingsWindow } = await chrome.storage.session.get('settingsWindow');
   if (settingsWindow != null) {
     try {

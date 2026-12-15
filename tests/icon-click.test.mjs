@@ -219,3 +219,59 @@ test('the line the update left is not overwritten; the row is still marked', asy
   assert.match($('status').textContent, /^Updated to version 1\.5\./);
   assert.deepEqual(marked(), ['hulu']);
 });
+
+test('an offer dropped with Escape, or by clearing the field, takes its line with it', async () => {
+  for (const drop of ['escape', 'blur']) {
+    const { row, marked, $ } = await clickedOn('https://www.amazon.co.uk/gp/video/storefront');
+    const prime = row('primevideo');
+    assert.match($('status').textContent, /looks like Prime Video/);
+    if (drop === 'escape') await prime.field.dispatch('keydown', { key: 'Escape' });
+    else {
+      prime.field.value = '';
+      await prime.field.dispatch('blur');
+    }
+    assert.equal(prime.field.hidden, true, drop);
+    assert.deepEqual(marked(), [], drop);
+    assert.equal($('status').textContent, '', drop);
+  }
+});
+
+test('a line said since the offer is left alone when the offer goes', async () => {
+  const { row, $ } = await clickedOn('https://www.hulu.com/hub/home');
+  assert.match($('status').textContent, /^Hulu is off/);
+  const tubi = row('tubi').box;
+  tubi.checked = true;
+  await tubi.dispatch('change');
+  await settle();
+  assert.match($('status').textContent, /^Tubi on\./);
+  const hulu = row('hulu').box;
+  hulu.checked = true;
+  await hulu.dispatch('change');
+  await settle();
+  assert.match($('status').textContent, /^Hulu on\./);
+});
+
+test('two clicks in a row on the icon open one settings window, not two', async () => {
+  const storage = makeStorage({ sync: {} });
+  const bg = loadBackground({ storage, grants: makeGrants(), scripting: makeScripting() });
+  await settle();
+  let made = 0;
+  const open = new Set();
+  bg.chrome.windows.create = async () => {
+    await new Promise((r) => setTimeout(r, 20)); // a window takes a moment
+    open.add(++made);
+    return { id: made };
+  };
+  bg.chrome.windows.update = async (id) => {
+    if (!open.has(id)) throw new Error('No window with id: ' + id);
+  };
+  bg.listeners.clicked[0]({ id: 7, url: 'https://www.netflix.com/browse' });
+  bg.listeners.clicked[0]({ id: 7, url: 'https://www.netflix.com/browse' });
+  await settle(120);
+  assert.equal(made, 1);
+  // Closed, then clicked again: a new one.
+  open.clear();
+  bg.listeners.clicked[0]({ id: 7, url: 'https://www.netflix.com/browse' });
+  await settle(120);
+  assert.equal(made, 2);
+});
