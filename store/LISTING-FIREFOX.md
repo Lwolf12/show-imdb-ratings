@@ -148,15 +148,16 @@ sites); 1280×800 PNG.
 > requests when OMDb is turned on.
 >
 > Since 1.5.0 only Netflix has a content script in the manifest. The
-> other seven streaming sites are host permissions like Letterboxd:
+> other seven streaming sites are optional host permissions like Letterboxd:
 > background.js registers each one's content script with
 > scripting.registerContentScripts while Firefox allows its host, and a
 > site Firefox does not allow shows unticked on the settings page, where
 > ticking it asks for that host. www.omdbapi.com is no longer a host
 > permission (OMDb answers any origin).
 >
-> Since 1.3.0 the manifest lists letterboxd.com and https://*/* among the
-> host permissions (optional in Firefox, like all of them). Letterboxd is
+> Since 1.5.2 the manifest lists the optional sites and https://*/* under
+> optional_host_permissions, as the Chrome package does. (Until then they
+> were under host_permissions, which Firefox grants at install.) Letterboxd is
 > off until the user ticks it on the settings page, which asks for that
 > one host. The https://*/* entry exists so the user can add an address of
 > their own under one of the known sites (a country's Amazon store, say):

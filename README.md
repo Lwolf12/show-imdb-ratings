@@ -243,11 +243,11 @@ What differs:
   on about:addons. The settings show such a site unticked, and ticking it
   asks Firefox for access again. The same goes for datasets.imdbws.com,
   where the build reads IMDb's files: Update now, Update ratings only and
-  Get titles ask for it first, so a temporary add-on (which starts with
-  no site access at all) can build too. The optional sites and the
-  catch-all for added addresses are ordinary host permissions in the
-  Firefox manifest (Firefox treats every host permission as optional),
-  asked for one address at a time, as in Chrome.
+  Get titles ask for it first. The optional sites and the catch-all for
+  added addresses are optional in the Firefox manifest too, asked for
+  one address at a time, as in Chrome. (Until 1.5.2 they were ordinary
+  host permissions there. Firefox 127 and later grants those at
+  install, so its install prompt asked for all websites.)
 
 To try it without the store: build the ZIPs, open `about:debugging`, click
 **This Firefox → Load Temporary Add-on…** and pick

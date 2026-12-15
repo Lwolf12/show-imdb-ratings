@@ -49,10 +49,14 @@ test('the install asks for Netflix and the IMDb files, nothing else', () => {
   assert.equal(S.OPTIONAL.length, 8);
 });
 
-test('the Firefox manifest lists the optional hosts as host permissions and loads sites-list.js', () => {
+test('the Firefox manifest asks at install for what Chrome does, and loads sites-list.js', () => {
   const out = JSON.parse(execFileSync(process.execPath, [new URL('store/firefox-manifest.mjs', root).pathname.replace(/^\/([A-Z]:)/, '$1')], { encoding: 'utf8' }));
-  for (const p of manifest.optional_host_permissions) assert.ok(out.host_permissions.includes(p), p);
-  assert.equal(out.optional_host_permissions, undefined);
+  // Firefox 127 and later shows and grants host_permissions at install:
+  // with the catch-all among them it asked for "all websites".
+  assert.deepEqual(out.host_permissions, ['https://datasets.imdbws.com/']);
+  assert.deepEqual(out.content_scripts.flatMap((c) => c.matches), ['https://www.netflix.com/*']);
+  assert.deepEqual(out.optional_host_permissions, manifest.optional_host_permissions);
+  assert.ok(parseInt(out.browser_specific_settings.gecko.strict_min_version, 10) >= 128, 'optional_host_permissions needs Firefox 128');
   assert.deepEqual(out.background.scripts, BACKGROUND_SCRIPTS);
   assert.ok(read('background.js').includes("importScripts('compat.js', 'sites-list.js',"), 'Chrome loads it first too');
 });
