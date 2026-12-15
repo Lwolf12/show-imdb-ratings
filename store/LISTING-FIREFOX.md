@@ -35,13 +35,14 @@ refused) and stays "IMDb Ratings on Netflix, Prime, Hulu & others".
 
 **Summary** (250 characters max):
 
-> Free and open source. Shows the IMDb rating on title cards while you
-> browse Netflix, Prime Video, Hulu, HBO Max, Disney+, Apple TV, Paramount+
-> and Tubi. Also shows IMDb ratings on Letterboxd titles. Looked up on your
-> own device, with no tracking.
+> Shows the IMDb rating on title cards while you browse Netflix, Prime
+> Video, Hulu, HBO Max, Disney+, Apple TV, Paramount+ and Tubi. Also shows
+> IMDb ratings on Letterboxd titles. Looked up on your own device, with no
+> tracking. Free and open source.
 
 Since 2026-11-12 (edited in the dashboard, no package needed): all eight
-services, Letterboxd in a sentence of its own. 246 characters.
+services, Letterboxd in a sentence of its own. 246 characters. Since
+2026-12-14 "Free and open source." closes it instead of opening it (Larry).
 
 **Description:**
 
