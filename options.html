@@ -53,10 +53,11 @@
     #buildBarRow progress { flex: 1; width: auto; margin: 0; }
     #cancelBuild { padding: 3px 10px; font-size: 13px; }
     /* The language list, shown while "Match titles in other languages" is
-       ticked: two columns, scrolling after four rows. Four, not five: with
-       the list open the right column must still end above the footer in
-       the settings window, or the footer (pinned to the window's bottom)
-       drops below it on the tick. */
+       ticked: two columns, scrolling after four rows in a short window and
+       after up to eight where the window has the room (.langs max-height).
+       With the list open the right column must still end above the footer,
+       or the footer (pinned to the window's bottom) drops below the
+       window's edge on the tick. */
     #langRow { margin: 2px 0; }
     #langRow button { padding: 3px 10px; font-size: 13px; }
     /* The button is the click being waited for (a draft, or languages the
@@ -66,7 +67,11 @@
        languages are ticked, and the list below must not move on a tick. */
     #langBox p { margin: 2px 0 4px; min-height: 2.9em; }
     #langBox.off, #langBox.off .hint { color: #999; }   /* OMDb only: kept in place, not in use */
-    .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; max-height: 80px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px; margin: 2px 0 2px 22px; font-size: 13px; }
+    /* The height follows the window, never a click: 624 px is everything
+       else on the page with the list open (603 in Chromium) and some air
+       above the footer. Rows are 19 px, so 80 shows four and the top of a
+       fifth, 156 eight and the top of a ninth. */
+    .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; max-height: clamp(80px, calc(100vh - 624px), 156px); overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px; margin: 2px 0 2px 22px; font-size: 13px; }
     /* Each label is only as wide as its box and name, so the empty rest of
        a row (where a scroll often lands) toggles nothing. */
     .langs label { display: inline-flex; justify-self: start; align-items: center; gap: 4px; white-space: nowrap; }
