@@ -1,5 +1,5 @@
-// The settings page footer: the version, and beside it a What's new link
-// to the releases page, where each version's notes are.
+// The settings page footer: the version, beside it a What's new link to the
+// releases page, where each version's notes are, then the contact address.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,12 +13,15 @@ test("the footer links What's new to the releases page, right after the version"
   assert.ok(version > 0 && link > version && by > link);
 });
 
-test('Report a problem writes to the contact address, between What\'s new and the author', () => {
+// As text, not a link: a mailto link opens the system's "select an app" box
+// on a PC with no mail program set (Larry's, 2026-12-22).
+test('the contact address stands as plain text between What\'s new and the author', () => {
   const html = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
   const credit = html.split('<p class="credit">')[1].split('</p>')[0];
   const news = credit.indexOf("What's new</a>");
-  const report = credit.indexOf('<a id="report" href="mailto:imdbext@gmail.com"');
+  const contact = credit.indexOf('<span id="contact"');
   const by = credit.indexOf('by <a href');
-  assert.ok(news > 0 && report > news && by > report);
-  assert.match(credit, />Report a problem<\/a>/);
+  assert.ok(news > 0 && contact > news && by > contact);
+  assert.match(credit, />imdbext@gmail\.com<\/span>/);
+  assert.doesNotMatch(html, /mailto:/);
 });

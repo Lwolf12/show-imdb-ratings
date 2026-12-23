@@ -1162,9 +1162,6 @@ async function showUpdateNote() {
 }
 
 $('version').textContent = 'Version ' + chrome.runtime.getManifest().version;
-// Report a problem opens a message to the contact address; its subject names
-// the version, which a report usually leaves out.
-$('report').href = 'mailto:imdbext@gmail.com?subject=' + encodeURIComponent('IMDb Ratings extension ' + chrome.runtime.getManifest().version);
 // The box's state from storage first, then refreshStats' lock under OMDb
 // only; the update note last, once every loader has had its say.
 Promise.all([loadSites(), loadBadges(), loadOmdb().then(refreshStats)]).then(showUpdateNote).then(offerTab);
