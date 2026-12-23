@@ -12,3 +12,13 @@ test("the footer links What's new to the releases page, right after the version"
   const by = credit.indexOf('by <a href');
   assert.ok(version > 0 && link > version && by > link);
 });
+
+test('Report a problem writes to the contact address, between What\'s new and the author', () => {
+  const html = readFileSync(new URL('../options.html', import.meta.url), 'utf8');
+  const credit = html.split('<p class="credit">')[1].split('</p>')[0];
+  const news = credit.indexOf("What's new</a>");
+  const report = credit.indexOf('<a id="report" href="mailto:imdbext@gmail.com"');
+  const by = credit.indexOf('by <a href');
+  assert.ok(news > 0 && report > news && by > report);
+  assert.match(credit, />Report a problem<\/a>/);
+});

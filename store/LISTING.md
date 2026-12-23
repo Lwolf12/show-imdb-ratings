@@ -74,6 +74,15 @@ eight. 121 characters.
 >
 > You can also add another address that uses a supported site's layout, such as a streaming service's website in another country.
 >
+> PROBLEMS AND REQUESTS
+>
+> Streaming sites change their pages from time to time, which can stop ratings from appearing. If ratings stop appearing on a site, send a message to imdbext@gmail.com. A screenshot of the page helps.
+>
+> To ask for another site to be added, send its address to the same e-mail.
+>
+> If you have a GitHub account, you can also open an issue:
+> https://github.com/Lwolf12/show-imdb-ratings/issues
+>
 > PRIVACY
 >
 > No accounts, no analytics, no tracking, and no developer-operated server.
